@@ -1,0 +1,6 @@
+gate_mode: strict
+promotion_requires: pass
+fail_on: [T1, T2, L1, D1, S1, O6]
+warn_on: [O2, O3, O7, RS1, RS2]
+# A3 TBD — When calibrated:
+# fail_on: [T1, T2, L1, D1, S1, O6, RS1, O2]

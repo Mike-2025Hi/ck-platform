@@ -1,0 +1,9 @@
+name: baostock
+description: Free A-share daily data (Baostock)
+domains:
+  - daily
+  - minute
+rate_limit:
+  query_delay_sec: 1.0
+  batch_size: 20
+  batch_timeout_sec: 180

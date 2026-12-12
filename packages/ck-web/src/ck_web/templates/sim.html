@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <title>ck-platform sim</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 2rem; background: #111827; color: #f3f4f6; }
+    .disclaimer { background: #374151; padding: 1rem; border-left: 4px solid #f59e0b; margin-bottom: 1rem; }
+    table { border-collapse: collapse; width: 100%; }
+    td, th { border: 1px solid #374151; padding: 0.5rem; text-align: left; }
+  </style>
+</head>
+<body>
+  <h1>Sim Accounts</h1>
+  <div class="disclaimer">{{ disclaimer }}</div>
+  <table>
+    <thead><tr><th>Account</th><th>Lane</th><th>Cash</th><th>Positions</th></tr></thead>
+    <tbody id="rows"></tbody>
+  </table>
+  <p><a href="/trade">交易仪表盘</a> · <a href="/">Dashboard</a></p>
+  <script>
+    fetch('/api/sim/accounts').then(r => r.json()).then(data => {
+      const tbody = document.getElementById('rows');
+      for (const acct of data.accounts || []) {
+        tbody.innerHTML += `<tr><td>${acct.account_id}</td><td>${acct.lane_id || ''}</td><td>${acct.cash ?? ''}</td><td>${acct.positions ?? 0}</td></tr>`;
+      }
+    });
+  </script>
+</body>
+</html>

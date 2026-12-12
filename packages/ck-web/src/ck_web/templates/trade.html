@@ -1,0 +1,655 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ck-platform 交易仪表盘</title>
+  <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.0/dist/echarts.min.js"></script>
+  <style>
+    :root {
+      --bg: #0a0e14; --surface: #131820; --surface2: #1a202c; --border: #252d3a;
+      --text: #c8ccd4; --text2: #6b7280; --green: #00c853; --red: #ff1744;
+      --accent: #00e5ff; --orange: #ff9100; --radius: 10px;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: -apple-system, "Noto Sans SC", sans-serif; background: var(--bg); color: var(--text); padding: 20px; line-height: 1.5; }
+    .nav { display: flex; gap: 16px; margin-bottom: 14px; padding: 10px 16px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
+    .nav a { color: var(--text2); text-decoration: none; font-size: 13px; }
+    .nav a:hover, .nav a.active { color: var(--accent); }
+    .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; padding: 14px 18px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
+    .header h1 { font-size: 20px; font-weight: 700; color: var(--accent); }
+    .header-meta { font-size: 12px; color: var(--text2); display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+    .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; margin-right: 4px; }
+    .dot.live { background: var(--green); }
+    .dot.off { background: var(--red); }
+    .summary { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 16px; }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 18px; }
+    .card-label { font-size: 11px; color: var(--text2); text-transform: uppercase; margin-bottom: 4px; }
+    .card-value { font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .card-sub { font-size: 12px; color: var(--text2); margin-top: 4px; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    .panel { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; margin-bottom: 14px; }
+    .panel.full { grid-column: 1 / -1; }
+    .panel-header { padding: 10px 14px; font-size: 12px; font-weight: 600; color: var(--text2); border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
+    .panel-header button.toggle { background: transparent; color: var(--text2); border: 1px solid var(--border); font-size: 11px; padding: 2px 8px; cursor: pointer; }
+    .panel-body { padding: 0; max-height: 420px; overflow: auto; }
+    .panel-body.collapsed { display: none; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    th, td { padding: 8px 10px; text-align: right; border-bottom: 1px solid var(--border); white-space: nowrap; }
+    th { background: var(--surface2); color: var(--text2); font-weight: 500; position: sticky; top: 0; }
+    th:first-child, td:first-child { text-align: left; }
+    tr:hover td { background: var(--surface2); }
+    .up { color: var(--red); }
+    .down { color: var(--green); }
+    .disclaimer { background: var(--surface2); border-left: 3px solid var(--orange); padding: 10px 12px; margin-bottom: 14px; font-size: 12px; color: var(--text2); }
+    .cli-hint { font-size: 11px; color: var(--text2); padding: 8px 14px; border-top: 1px solid var(--border); }
+    select, input, button { background: var(--surface2); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 6px 10px; font-size: 12px; }
+    button.primary { background: var(--accent); color: var(--bg); font-weight: 600; border: none; cursor: pointer; }
+    .scores-toolbar { display: flex; gap: 8px; flex-wrap: wrap; padding: 12px 14px; border-bottom: 1px solid var(--border); }
+    #score-chart { width: 100%; height: 300px; background: var(--surface2); }
+    .changes { padding: 10px 14px; font-size: 12px; max-height: 160px; overflow: auto; }
+    .kline-clickable { cursor: pointer; }
+    .kline-clickable:hover td { background: rgba(0,229,255,0.08) !important; }
+    .kline-overlay {
+      display: none; position: fixed; inset: 0; z-index: 1000;
+      background: rgba(0,0,0,0.75); align-items: center; justify-content: center; padding: 20px;
+    }
+    .kline-overlay.show { display: flex; }
+    .kline-modal {
+      width: min(1100px, 96vw); height: min(720px, 90vh); background: var(--surface);
+      border: 1px solid var(--border); border-radius: var(--radius); display: flex; flex-direction: column;
+    }
+    .kline-header { display: flex; justify-content: space-between; align-items: center; padding: 12px 16px; border-bottom: 1px solid var(--border); }
+    .kline-header h3 { margin: 0; color: var(--accent); font-size: 16px; }
+    .kline-close { background: transparent; color: var(--text2); border: 1px solid var(--border); font-size: 20px; line-height: 1; padding: 2px 10px; cursor: pointer; }
+    .kline-toolbar { display: flex; gap: 8px; padding: 10px 16px; border-bottom: 1px solid var(--border); }
+    .kline-toolbar button { background: var(--surface2); color: var(--text); border: 1px solid var(--border); }
+    .kline-toolbar button.active { border-color: var(--accent); color: var(--accent); }
+    .kline-chart { flex: 1; min-height: 400px; position: relative; }
+    @media (max-width: 960px) { .summary, .grid { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <div class="nav">
+    <a href="/">仪表盘</a>
+    <a href="/trade" class="active">交易</a>
+    <a href="/research">研究</a>
+    <a href="/compare">对比</a>
+    <a href="/sim">账户</a>
+  </div>
+
+  <div class="header">
+    <h1>交易仪表盘</h1>
+    <div class="header-meta">
+      <span><span class="dot" id="ws-dot"></span><span id="ws-text">连接中</span></span>
+      <span>算分: <span id="scored-at">—</span></span>
+      <span>行情: <span id="quotes-time">—</span></span>
+      <label>账户
+        <select id="account-select"></select>
+      </label>
+    </div>
+  </div>
+
+  <div class="disclaimer" id="disclaimer"></div>
+
+  <div class="summary">
+    <div class="card"><div class="card-label">总资产</div><div class="card-value" id="total-asset">—</div><div class="card-sub" id="total-pnl">—</div></div>
+    <div class="card"><div class="card-label">持仓数量</div><div class="card-value" id="pos-count">—</div><div class="card-sub" id="max-pos">—</div></div>
+    <div class="card"><div class="card-label">可用现金</div><div class="card-value" id="cash">—</div></div>
+    <div class="card"><div class="card-label">自选</div><div class="card-value" id="watch-count">—</div><div class="card-sub" id="watch-sub">config + user</div></div>
+  </div>
+
+  <div class="grid">
+    <div class="panel full">
+      <div class="panel-header">
+        <span>自选监控</span>
+        <div style="display:flex;gap:8px;align-items:center">
+          <input id="watch-add-input" type="text" placeholder="600519.SH" style="width:110px" />
+          <button type="button" class="primary" id="watch-add-btn">添加</button>
+          <span id="watch-updated" class="card-sub">—</span>
+        </div>
+      </div>
+      <div class="panel-body">
+        <table>
+          <thead><tr><th>代码</th><th>名称</th><th>现价</th><th>涨跌%</th><th>评分</th><th>操作</th></tr></thead>
+          <tbody id="watch-body"><tr><td colspan="6" style="text-align:center;color:var(--text2)">加载中…</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="panel full">
+      <div class="panel-header">
+        <span>策略 Top 800</span>
+        <button type="button" class="toggle" id="rankings-toggle">折叠</button>
+      </div>
+      <div class="panel-body" id="rankings-body">
+        <table>
+          <thead><tr><th>排名</th><th>代码</th><th>名称</th><th>现价</th><th>涨跌%</th><th>评分</th><th>操作</th></tr></thead>
+          <tbody id="rankings-table"><tr><td colspan="7" style="text-align:center;color:var(--text2)">加载中…</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="panel full">
+      <div class="panel-header"><span>当前持仓</span><span id="pos-summary" class="card-sub"></span></div>
+      <div class="panel-body">
+        <table>
+          <thead><tr><th>代码</th><th>名称</th><th>持仓</th><th>成本</th><th>现价</th><th>涨跌%</th><th>市值</th><th>盈亏%</th><th>买入日</th></tr></thead>
+          <tbody id="positions-body"><tr><td colspan="9" style="text-align:center;color:var(--text2)">加载中…</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-header"><span>评分变动</span></div>
+      <div class="changes" id="score-changes">—</div>
+    </div>
+
+    <div class="panel full">
+      <div class="panel-header"><span>看分 · 评分曲线</span></div>
+      <div class="scores-toolbar">
+        <input id="score-symbol" type="text" placeholder="股票代码 600519.SH" />
+        <input id="score-start" type="date" />
+        <input id="score-end" type="date" />
+        <button type="button" class="primary" id="score-load">加载曲线</button>
+        <button type="button" id="score-kline">打开 K 线</button>
+      </div>
+      <div id="score-chart"></div>
+    </div>
+
+    <div class="panel full">
+      <div class="panel-header"><span>模拟交易记录</span></div>
+      <div class="panel-body">
+        <table>
+          <thead><tr><th>时间</th><th>代码</th><th>方向</th><th>数量</th><th>价格</th><th>金额</th><th>原因</th></tr></thead>
+          <tbody id="trades-body"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="kline-overlay" id="kline-overlay" onclick="if(event.target===this) closeKline()">
+    <div class="kline-modal">
+      <div class="kline-header">
+        <h3 id="kline-title">K线图</h3>
+        <button type="button" class="kline-close" onclick="closeKline()">&times;</button>
+      </div>
+      <div class="kline-toolbar">
+        <button type="button" data-freq="d" class="active" onclick="switchKlineFreq('d')">日K</button>
+        <button type="button" data-freq="w" onclick="switchKlineFreq('w')">周K</button>
+        <button type="button" data-freq="m" onclick="switchKlineFreq('m')">月K</button>
+        <button type="button" data-tab="score" onclick="switchKlineTab('score')">评分曲线</button>
+      </div>
+      <div class="kline-chart" id="kline-chart"></div>
+    </div>
+  </div>
+
+  <script>
+    let accountId = 'trend_main';
+    let ws = null;
+    let pollTimer = null;
+    let lastDigest = {};
+    let klineChart = null;
+    let scoreChart = null;
+    let klineSymbol = '';
+    let klineFreq = 'd';
+    let klineTab = 'kline';
+
+    function openKline(symbol) {
+      if (!symbol) return;
+      klineSymbol = symbol;
+      klineFreq = 'd';
+      klineTab = 'kline';
+      document.getElementById('score-symbol').value = symbol;
+      document.getElementById('kline-title').textContent = symbol + ' · K线';
+      document.getElementById('kline-overlay').classList.add('show');
+      document.querySelectorAll('.kline-toolbar button').forEach(b => b.classList.remove('active'));
+      document.querySelector('.kline-toolbar button[data-freq="d"]').classList.add('active');
+      fetchKline();
+    }
+
+    function closeKline() {
+      document.getElementById('kline-overlay').classList.remove('show');
+      disposeKlineChart();
+    }
+
+    function disposeKlineChart() {
+      if (klineChart) { klineChart.dispose(); klineChart = null; }
+      const dom = document.getElementById('kline-chart');
+      const inst = dom && echarts.getInstanceByDom(dom);
+      if (inst) inst.dispose();
+    }
+
+    function switchKlineFreq(freq) {
+      klineTab = 'kline';
+      klineFreq = freq;
+      document.querySelectorAll('.kline-toolbar button').forEach(b => b.classList.remove('active'));
+      document.querySelector('.kline-toolbar button[data-freq="' + freq + '"]').classList.add('active');
+      fetchKline();
+    }
+
+    function switchKlineTab(tab) {
+      klineTab = tab;
+      document.querySelectorAll('.kline-toolbar button').forEach(b => b.classList.remove('active'));
+      if (tab === 'score') {
+        document.querySelector('.kline-toolbar button[data-tab="score"]').classList.add('active');
+        fetchModalScore();
+      } else {
+        switchKlineFreq(klineFreq);
+      }
+    }
+
+    async function fetchKline() {
+      const container = document.getElementById('kline-chart');
+      disposeKlineChart();
+      container.innerHTML = '<div style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);color:var(--text2)">加载中...</div>';
+      try {
+        const r = await fetch(`/api/market/kline/${encodeURIComponent(klineSymbol)}?freq=${klineFreq}&days=240`);
+        if (!r.ok) throw new Error('not found');
+        const d = await r.json();
+        if (!d.data || !d.data.length) {
+          container.innerHTML = '<div style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);color:var(--text2)">无数据</div>';
+          return;
+        }
+        renderKline(d.data);
+      } catch (_) {
+        container.innerHTML = '<div style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);color:var(--red)">加载失败</div>';
+      }
+    }
+
+    function renderKline(raw) {
+      const container = document.getElementById('kline-chart');
+      container.innerHTML = '';
+      klineChart = echarts.init(container);
+      const dates = raw.map(r => r.date);
+      const ohlc = raw.map(r => [r.open, r.close, r.low, r.high]);
+      const vols = raw.map(r => r.volume);
+      klineChart.setOption({
+        backgroundColor: '#131820',
+        grid: [
+          { left: 70, right: 60, top: 20, height: '58%' },
+          { left: 70, right: 60, top: '75%', height: '16%' },
+        ],
+        xAxis: [
+          { type: 'category', data: dates, gridIndex: 0, axisLine: { lineStyle: { color: '#252d3a' } }, axisLabel: { color: '#6b7280', fontSize: 10 } },
+          { type: 'category', data: dates, gridIndex: 1, axisLabel: { show: false } },
+        ],
+        yAxis: [
+          { type: 'value', gridIndex: 0, scale: true, splitLine: { lineStyle: { color: '#1a202c' } }, axisLabel: { color: '#6b7280', fontSize: 10 } },
+          { type: 'value', gridIndex: 1, splitLine: { show: false }, axisLabel: { color: '#6b7280', fontSize: 9 } },
+        ],
+        dataZoom: [
+          { type: 'inside', xAxisIndex: [0, 1], start: 60, end: 100 },
+          { type: 'slider', xAxisIndex: [0, 1], start: 60, end: 100, height: 18, bottom: 2 },
+        ],
+        tooltip: { trigger: 'axis', axisPointer: { type: 'cross' } },
+        series: [
+          { name: 'K线', type: 'candlestick', data: ohlc, xAxisIndex: 0, yAxisIndex: 0,
+            itemStyle: { color: '#ff1744', color0: '#00c853', borderColor: '#ff1744', borderColor0: '#00c853' } },
+          { name: 'MA5', type: 'line', data: raw.map(r => r.ma5), symbol: 'none', lineStyle: { width: 1, color: '#ff9100' }, xAxisIndex: 0, yAxisIndex: 0 },
+          { name: 'MA10', type: 'line', data: raw.map(r => r.ma10), symbol: 'none', lineStyle: { width: 1, color: '#00e5ff' }, xAxisIndex: 0, yAxisIndex: 0 },
+          { name: 'MA20', type: 'line', data: raw.map(r => r.ma20), symbol: 'none', lineStyle: { width: 1, color: '#7c4dff' }, xAxisIndex: 0, yAxisIndex: 0 },
+          { name: '成交量', type: 'bar', data: vols, xAxisIndex: 1, yAxisIndex: 1, itemStyle: { color: 'rgba(68,138,255,0.45)' } },
+        ],
+      });
+    }
+
+    async function fetchModalScore() {
+      const container = document.getElementById('kline-chart');
+      disposeKlineChart();
+      container.innerHTML = '<div style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);color:var(--text2)">加载中...</div>';
+      const start = document.getElementById('score-start').value;
+      const end = document.getElementById('score-end').value;
+      const params = new URLSearchParams({ symbol: klineSymbol });
+      if (start) params.set('start', start);
+      if (end) params.set('end', end);
+      const resp = await fetch(`/api/sim/accounts/${accountId}/scores?${params}`);
+      const data = await resp.json();
+      container.innerHTML = '';
+      klineChart = echarts.init(container);
+      const scores = data.scores || [];
+      klineChart.setOption({
+        backgroundColor: '#131820',
+        grid: { left: 50, right: 20, top: 20, bottom: 30 },
+        xAxis: { type: 'category', data: scores.map(s => s.date), axisLabel: { color: '#6b7280' } },
+        yAxis: { type: 'value', scale: true, splitLine: { lineStyle: { color: '#1a202c' } }, axisLabel: { color: '#6b7280' } },
+        tooltip: { trigger: 'axis' },
+        series: [{ name: '评分', type: 'line', data: scores.map(s => s.score), smooth: true, symbol: 'circle', symbolSize: 4, lineStyle: { color: '#00e5ff' } }],
+      });
+    }
+
+    function fmtPrice(row) {
+      const p = Number(row && row.price);
+      return Number.isFinite(p) && p > 0 ? p : '—';
+    }
+
+    function fmtPriceSource(row) {
+      if (row && row.price_source === 'warehouse') return ' title="warehouse 昨收"';
+      return '';
+    }
+
+    function fmtPct(v) {
+      const n = Number(v);
+      if (!Number.isFinite(n)) return '—';
+      const cls = n >= 0 ? 'up' : 'down';
+      const sign = n >= 0 ? '+' : '';
+      return `<span class="${cls}">${sign}${n.toFixed(2)}%</span>`;
+    }
+
+    function fmtMoney(v) {
+      const n = Number(v);
+      return Number.isFinite(n) ? '¥' + n.toLocaleString('zh-CN', {maximumFractionDigits: 0}) : '—';
+    }
+
+    function updateHeader(d) {
+      document.getElementById('scored-at').textContent = d[digestKey('scored', '_at')] || '—';
+      document.getElementById('quotes-time').textContent = d[digestKey('quotes', '_updated_at')] || '—';
+    }
+
+    async function loadAccounts() {
+      const resp = await fetch('/api/sim/accounts');
+      const data = await resp.json();
+      const sel = document.getElementById('account-select');
+      sel.innerHTML = '';
+      for (const acct of data.accounts || []) {
+        const opt = document.createElement('option');
+        opt.value = acct.account_id;
+        opt.textContent = acct.account_id + (acct.lane_id ? ` (${acct.lane_id})` : '');
+        sel.appendChild(opt);
+      }
+      if ((data.accounts || []).length) {
+        accountId = data.accounts[0].account_id;
+        sel.value = accountId;
+      }
+      sel.onchange = () => {
+        accountId = sel.value;
+        lastDigest = {};
+        loadInitial();
+        connectWs();
+      };
+    }
+
+    async function loadDetail() {
+      const resp = await fetch(`/api/sim/accounts/${accountId}/detail`);
+      if (!resp.ok) return;
+      const d = await resp.json();
+      document.getElementById('total-asset').textContent = fmtMoney(d.total_asset);
+      document.getElementById('total-pnl').innerHTML = '总收益 ' + fmtPct(d.total_pnl_pct);
+      document.getElementById('pos-count').textContent = d.position_count;
+      document.getElementById('max-pos').textContent = `最多 ${d.max_positions} 只`;
+      document.getElementById('cash').textContent = fmtMoney(d.cash);
+      document.getElementById('disclaimer').textContent = d.disclaimer || '';
+    }
+
+    async function loadPositions() {
+      const resp = await fetch(`/api/sim/accounts/${accountId}/positions`);
+      const data = await resp.json();
+      const tbody = document.getElementById('positions-body');
+      const rows = data.positions || [];
+      if (!rows.length) {
+        tbody.innerHTML = '<tr><td colspan="9" style="text-align:center;color:var(--text2)">暂无持仓</td></tr>';
+        document.getElementById('pos-summary').textContent = '';
+        return;
+      }
+      tbody.innerHTML = rows.map(p => `
+        <tr class="kline-clickable" onclick="openKline('${p.symbol}')">
+          <td>${p.symbol}</td><td>${p.name || ''}</td><td>${p.shares}</td>
+          <td>${p.avg_cost}</td><td>${p.current_price}</td>
+          <td>${fmtPct(p.change_pct)}</td><td>${fmtMoney(p.market_value)}</td>
+          <td>${fmtPct(p.pnl_pct)}</td><td>${p.buy_date || ''}</td>
+        </tr>`).join('');
+      document.getElementById('pos-summary').textContent = `${rows.length} 只持仓`;
+    }
+
+    async function addToWatchlist(symbol) {
+      const sym = (symbol || '').trim().toUpperCase();
+      if (!sym) return;
+      const resp = await fetch('/api/market/watchlists/user', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ symbol: sym }),
+      });
+      if (!resp.ok) {
+        const err = await resp.json().catch(() => ({}));
+        alert(err.detail || '添加失败');
+        return;
+      }
+      await loadWatchlist();
+    }
+
+    async function removeFromWatchlist(symbol) {
+      const resp = await fetch(`/api/market/watchlists/user/${encodeURIComponent(symbol)}`, {
+        method: 'DELETE',
+      });
+      if (!resp.ok) {
+        const err = await resp.json().catch(() => ({}));
+        alert(err.detail || '删除失败');
+        return;
+      }
+      await loadWatchlist();
+    }
+
+    async function loadWatchlist() {
+      const resp = await fetch(`/api/market/watchlists?account_id=${accountId}`);
+      const data = await resp.json();
+      document.getElementById('watch-count').textContent = data.symbol_count ?? 0;
+      document.getElementById('watch-updated').textContent = data.updated_at || '—';
+      const tbody = document.getElementById('watch-body');
+      const rows = data.symbols || [];
+      if (!rows.length) {
+        tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--text2)">暂无自选 · 上方输入代码添加</td></tr>';
+        return;
+      }
+      tbody.innerHTML = rows.map(s => `
+        <tr>
+          <td>${s.symbol}</td><td>${s.name || ''}</td><td${fmtPriceSource(s)}>${fmtPrice(s)}</td>
+          <td>${fmtPct(s.change_pct)}</td><td>${s.score != null ? s.score.toFixed(1) : '—'}</td>
+          <td>
+            <button type="button" onclick="openKline('${s.symbol}')">K线</button>
+            ${s.removable ? `<button type="button" onclick="removeFromWatchlist('${s.symbol}')">删除</button>` : ''}
+          </td>
+        </tr>`).join('');
+    }
+
+    async function loadRankings() {
+      const resp = await fetch(`/api/sim/accounts/${accountId}/rankings`);
+      const tbody = document.getElementById('rankings-table');
+      if (!resp.ok) {
+        tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:var(--text2)">暂无排名 · 运行 ck-sim score-batch</td></tr>';
+        return;
+      }
+      const data = await resp.json();
+      const rows = data.items || [];
+      if (!rows.length) {
+        tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:var(--text2)">暂无数据</td></tr>';
+        return;
+      }
+      tbody.innerHTML = rows.map(r => `
+        <tr>
+          <td>${r.rank}</td><td>${r.symbol}</td><td>${r.name || ''}</td>
+          <td${fmtPriceSource(r)}>${fmtPrice(r)}</td><td>${fmtPct(r.change_pct)}</td>
+          <td>${r.score != null ? r.score.toFixed(1) : '—'}</td>
+          <td>
+            <button type="button" onclick="openKline('${r.symbol}')">K线</button>
+            <button type="button" onclick="addToWatchlist('${r.symbol}')">加自选</button>
+          </td>
+        </tr>`).join('');
+    }
+
+    async function loadScoreChanges() {
+      const resp = await fetch(`/api/sim/accounts/${accountId}/scores/changes`);
+      const data = await resp.json();
+      const el = document.getElementById('score-changes');
+      const rows = data.changes || [];
+      if (!rows.length) { el.textContent = '暂无显著变动'; return; }
+      el.innerHTML = rows.map(c => `${c.symbol}: ${c.prev_score} → ${c.score} (Δ ${c.delta})`).join('<br>');
+    }
+
+    async function loadTrades() {
+      const resp = await fetch(`/api/sim/accounts/${accountId}/trades`);
+      const data = await resp.json();
+      const tbody = document.getElementById('trades-body');
+      const rows = data.trades || [];
+      if (!rows.length) {
+        tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:var(--text2)">暂无成交</td></tr>';
+        return;
+      }
+      tbody.innerHTML = rows.map(t => `
+        <tr>
+          <td>${t.time || ''}</td><td>${t.symbol || ''}</td><td>${t.action || ''}</td>
+          <td>${t.shares || ''}</td><td>${t.price || ''}</td><td>${t.amount || ''}</td><td>${t.reason || ''}</td>
+        </tr>`).join('');
+    }
+
+    function renderScoreChart(scores) {
+      const dom = document.getElementById('score-chart');
+      if (!scoreChart) scoreChart = echarts.init(dom);
+      if (!scores.length) {
+        scoreChart.clear();
+        scoreChart.setOption({
+          title: { text: '暂无评分数据', left: 'center', top: 'center', textStyle: { color: '#6b7280', fontSize: 14 } },
+        });
+        return;
+      }
+      scoreChart.setOption({
+        backgroundColor: '#1a202c',
+        grid: { left: 50, right: 20, top: 20, bottom: 30 },
+        xAxis: { type: 'category', data: scores.map(s => s.date), axisLabel: { color: '#6b7280', fontSize: 10 } },
+        yAxis: { type: 'value', scale: true, splitLine: { lineStyle: { color: '#252d3a' } }, axisLabel: { color: '#6b7280' } },
+        tooltip: { trigger: 'axis' },
+        dataZoom: [{ type: 'inside' }, { type: 'slider', height: 16, bottom: 0 }],
+        series: [{
+          name: '评分', type: 'line', data: scores.map(s => s.score), smooth: true,
+          symbol: 'circle', symbolSize: 5,
+          lineStyle: { color: '#00e5ff', width: 2 },
+          areaStyle: { color: 'rgba(0,229,255,0.08)' },
+        }],
+      }, true);
+    }
+
+    async function loadScoreChart() {
+      const symbol = document.getElementById('score-symbol').value.trim();
+      if (!symbol) return;
+      const start = document.getElementById('score-start').value;
+      const end = document.getElementById('score-end').value;
+      const params = new URLSearchParams({ symbol });
+      if (start) params.set('start', start);
+      if (end) params.set('end', end);
+      const resp = await fetch(`/api/sim/accounts/${accountId}/scores?${params}`);
+      const data = await resp.json();
+      renderScoreChart(data.scores || []);
+    }
+
+    function digestKey(name, suffix) {
+      return name + suffix;
+    }
+
+    function handleDigest(d) {
+      updateHeader(d);
+      const wKey = digestKey('watchlists', '_version');
+      const qKey = digestKey('quotes', '_version');
+      const sKey = digestKey('scores', '_version');
+      const mKey = digestKey('sim', '_version');
+      if (d[wKey] !== lastDigest[wKey]) loadWatchlist();
+      if (d[qKey] !== lastDigest[qKey]) {
+        loadWatchlist();
+        loadRankings();
+      }
+      if (d[sKey] !== lastDigest[sKey]) {
+        loadWatchlist();
+        loadRankings();
+      }
+      if (d[mKey] !== lastDigest[mKey]) {
+        loadDetail();
+        loadPositions();
+        loadTrades();
+        loadScoreChanges();
+      }
+      lastDigest = { ...d };
+    }
+
+    async function pollVersions() {
+      try {
+        const resp = await fetch('/api/versions');
+        if (!resp.ok) return;
+        const v = await resp.json();
+        const acct = accountId;
+        const d = {
+          account_id: acct,
+          [digestKey('quotes', '_version')]: v.quotes?.version,
+          [digestKey('watchlists', '_version')]: v.watchlists?.version,
+          [digestKey('scores', '_version')]: v.scores?.[acct]?.version,
+          [digestKey('sim', '_version')]: v.sim?.[acct]?.version,
+          [digestKey('scored', '_at')]: v.scores?.[acct]?.scored_at,
+          [digestKey('quotes', '_updated_at')]: v.quotes?.updated_at,
+        };
+        handleDigest(d);
+      } catch (_) { /* ignore */ }
+    }
+
+    async function loadInitial() {
+      await Promise.all([
+        loadDetail(), loadPositions(), loadWatchlist(), loadRankings(),
+        loadScoreChanges(), loadTrades(),
+      ]);
+    }
+
+    function setWsStatus(ok) {
+      document.getElementById('ws-dot').className = 'dot ' + (ok ? 'live' : 'off');
+      document.getElementById('ws-text').textContent = ok ? 'WS 已连接' : 'HTTP 轮询';
+    }
+
+    function connectWs() {
+      if (ws) { ws.close(); ws = null; }
+      if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+      const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+      try {
+        ws = new WebSocket(`${proto}://${location.host}/ws?account_id=${accountId}`);
+        ws.onopen = () => setWsStatus(true);
+        ws.onmessage = (ev) => handleDigest(JSON.parse(ev.data));
+        ws.onclose = () => {
+          setWsStatus(false);
+          pollTimer = setInterval(pollVersions, 30000);
+        };
+        ws.onerror = () => setWsStatus(false);
+      } catch (_) {
+        setWsStatus(false);
+        pollTimer = setInterval(pollVersions, 30000);
+      }
+    }
+
+    (async function init() {
+      const today = new Date();
+      const weekAgo = new Date(today); weekAgo.setDate(today.getDate() - 7);
+      document.getElementById('score-end').value = today.toISOString().slice(0, 10);
+      document.getElementById('score-start').value = weekAgo.toISOString().slice(0, 10);
+      document.getElementById('score-load').onclick = loadScoreChart;
+      document.getElementById('score-kline').onclick = () => {
+        const sym = document.getElementById('score-symbol').value.trim();
+        if (sym) openKline(sym);
+      };
+      document.getElementById('rankings-toggle').onclick = () => {
+        const body = document.getElementById('rankings-body');
+        const btn = document.getElementById('rankings-toggle');
+        const collapsed = body.classList.toggle('collapsed');
+        btn.textContent = collapsed ? '展开' : '折叠';
+      };
+      document.getElementById('watch-add-btn').onclick = () => {
+        const input = document.getElementById('watch-add-input');
+        addToWatchlist(input.value);
+        input.value = '';
+      };
+      document.getElementById('watch-add-input').addEventListener('keydown', (ev) => {
+        if (ev.key === 'Enter') {
+          ev.preventDefault();
+          document.getElementById('watch-add-btn').click();
+        }
+      });
+      window.addEventListener('resize', () => { scoreChart && scoreChart.resize(); klineChart && klineChart.resize(); });
+      await loadAccounts();
+      await loadInitial();
+      connectWs();
+    })();
+  </script>
+</body>
+</html>

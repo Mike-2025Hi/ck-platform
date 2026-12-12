@@ -1,0 +1,160 @@
+{
+  "quant_engine_root": null,
+  "factors": [
+    {
+      "name": "adx_14",
+      "category": "unknown",
+      "quant_status": "unknown",
+      "ck_research": true,
+      "ck_sim": true,
+      "parity_tier": "A",
+      "lane_pools": [
+        "trend"
+      ]
+    },
+    {
+      "name": "aroon_oscillator",
+      "category": "unknown",
+      "quant_status": "unknown",
+      "ck_research": true,
+      "ck_sim": true,
+      "parity_tier": "A",
+      "lane_pools": [
+        "trend"
+      ]
+    },
+    {
+      "name": "atr_14",
+      "category": "unknown",
+      "quant_status": "unknown",
+      "ck_research": true,
+      "ck_sim": true,
+      "parity_tier": "B",
+      "lane_pools": [
+        "trend"
+      ]
+    },
+    {
+      "name": "bb_position",
+      "category": "unknown",
+      "quant_status": "unknown",
+      "ck_research": true,
+      "ck_sim": true,
+      "parity_tier": "B",
+      "lane_pools": [
+        "trend"
+      ]
+    },
+    {
+      "name": "ln_market_cap",
+      "category": "unknown",
+      "quant_status": "unknown",
+      "ck_research": true,
+      "ck_sim": true,
+      "parity_tier": "none",
+      "lane_pools": [
+        "small_cap"
+      ]
+    },
+    {
+      "name": "ma_trend_50",
+      "category": "unknown",
+      "quant_status": "unknown",
+      "ck_research": true,
+      "ck_sim": false,
+      "parity_tier": "none",
+      "lane_pools": [
+        "trend"
+      ]
+    },
+    {
+      "name": "momentum_20",
+      "category": "unknown",
+      "quant_status": "unknown",
+      "ck_research": true,
+      "ck_sim": true,
+      "parity_tier": "B",
+      "lane_pools": [
+        "trend",
+        "small_cap"
+      ]
+    },
+    {
+      "name": "momentum_5",
+      "category": "unknown",
+      "quant_status": "unknown",
+      "ck_research": true,
+      "ck_sim": true,
+      "parity_tier": "none",
+      "lane_pools": [
+        "small_cap"
+      ]
+    },
+    {
+      "name": "rsi_14",
+      "category": "unknown",
+      "quant_status": "unknown",
+      "ck_research": true,
+      "ck_sim": true,
+      "parity_tier": "B",
+      "lane_pools": [
+        "trend"
+      ]
+    },
+    {
+      "name": "vol_breakout_20",
+      "category": "unknown",
+      "quant_status": "unknown",
+      "ck_research": true,
+      "ck_sim": true,
+      "parity_tier": "A",
+      "lane_pools": [
+        "trend"
+      ]
+    },
+    {
+      "name": "vol_breakout_30",
+      "category": "unknown",
+      "quant_status": "unknown",
+      "ck_research": true,
+      "ck_sim": true,
+      "parity_tier": "B",
+      "lane_pools": [
+        "trend"
+      ]
+    },
+    {
+      "name": "vol_price_trend",
+      "category": "unknown",
+      "quant_status": "unknown",
+      "ck_research": true,
+      "ck_sim": true,
+      "parity_tier": "A",
+      "lane_pools": [
+        "trend"
+      ]
+    },
+    {
+      "name": "vol_ratio_20",
+      "category": "unknown",
+      "quant_status": "unknown",
+      "ck_research": true,
+      "ck_sim": true,
+      "parity_tier": "B",
+      "lane_pools": [
+        "trend"
+      ]
+    },
+    {
+      "name": "vol_ratio_5",
+      "category": "unknown",
+      "quant_status": "unknown",
+      "ck_research": true,
+      "ck_sim": true,
+      "parity_tier": "B",
+      "lane_pools": [
+        "trend"
+      ]
+    }
+  ]
+}

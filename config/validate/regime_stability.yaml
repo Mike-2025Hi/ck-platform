@@ -1,0 +1,5 @@
+# Optional threshold overrides for regime stability checks (FRS v1).
+o2_min_median_positive_ic_ratio: 0.50
+o3_max_negative_year_frac: 0.50
+rs1_min_days: 60
+rs2_min_positive_ic_ratio: 0.52

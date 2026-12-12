@@ -1,0 +1,38 @@
+[tool.uv.workspace]
+members = [
+  "packages/ck-contracts",
+  "packages/ck-logd",
+  "packages/ck-data",
+  "packages/ck-validate",
+  "packages/ck-research",
+  "packages/ck-sim",
+  "packages/ck-market",
+  "packages/ck-web",
+  "packages/ck-portfolio",
+]
+
+[tool.uv]
+dev-dependencies = [
+  "pytest>=8.0",
+  "ruff>=0.4",
+  "httpx>=0.27",
+]
+
+[tool.pytest.ini_options]
+markers = ["acceptance: platform end-to-end acceptance checks"]
+testpaths = ["tests", "packages"]
+pythonpath = [
+  "packages/ck-contracts/src",
+  "packages/ck-logd/src",
+  "packages/ck-data/src",
+  "packages/ck-research/src",
+  "packages/ck-validate/src",
+  "packages/ck-market/src",
+  "packages/ck-sim/src",
+  "packages/ck-web/src",
+  "packages/ck-portfolio/src",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"

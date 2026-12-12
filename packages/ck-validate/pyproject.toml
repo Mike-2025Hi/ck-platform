@@ -1,0 +1,28 @@
+[project]
+name = "ck-validate"
+version = "0.1.0"
+requires-python = ">=3.11"
+dependencies = [
+  "ck-contracts",
+  "ck-data",
+  "click>=8.0",
+  "loguru>=0.7",
+  "numpy>=1.26",
+  "pandas>=2.0",
+  "pyarrow>=18",
+  "pyyaml>=6.0",
+]
+
+[project.scripts]
+ck-validate = "ck_validate.__main__:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.uv.sources]
+ck-contracts = { workspace = true }
+ck-data = { workspace = true }
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/ck_validate"]

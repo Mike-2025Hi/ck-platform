@@ -1,0 +1,23 @@
+[project]
+name = "ck-market"
+version = "0.1.0"
+requires-python = ">=3.11"
+dependencies = [
+  "ck-contracts",
+  "click>=8.0",
+  "loguru>=0.7",
+  "requests>=2.31",
+]
+
+[project.scripts]
+ck-market = "ck_market.__main__:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.uv.sources]
+ck-contracts = { workspace = true }
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/ck_market"]

@@ -1,0 +1,23 @@
+lane_id: trend
+execution:
+  rebalance_freq: weekly
+  top_k: 8
+  buy_score_min: 80
+  sell_score_max: 30
+  max_buys_per_cycle: 3
+  position_ratio: 0.18
+universe:
+  mode: liquidity_top
+  top_n: 800
+  min_avg_amount: 50000000
+  min_list_days: 60
+  rolling_weekly: true
+  exclude_st: true
+data:
+  required_domains:
+    - daily
+  max_stale_days: 1
+  optional_domains: []
+regime_analysis:
+  enabled: true
+  regime_set: ma20_breadth_v1

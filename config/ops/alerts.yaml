@@ -1,0 +1,5 @@
+enabled: false
+webhook_url: ""
+notify_on:
+  - ingest_error
+  - market_feed_error

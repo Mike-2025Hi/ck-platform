@@ -1,0 +1,16 @@
+mode: grid_baseline
+top_k: 10
+rebalance_freq: weekly
+hold_days: 5
+min_factors: 2
+max_factors: 2
+max_combos: 6
+materialize_before_grid: false
+exploratory_scoring_mode: raw
+pinned_combos:
+  - combo_id: tier1-aroon-oos
+    factors: [adx_14, vol_breakout_20, vol_price_trend, aroon_oscillator]
+    scoring_mode: percentile
+window:
+  start: "2020-01-01"
+  end: "2026-06-12"

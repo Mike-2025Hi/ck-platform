@@ -1,0 +1,13 @@
+initial_capital: 100000
+max_positions: 5
+commission_rate: 0.0003
+slippage_rate: 0.001
+use_bid_ask: true
+lookback_days: 60
+quotes_max_age_sec: 120
+quotes_refresh_timeout_sec: 30
+accuracy:
+  disclaimer: >
+    Sim uses Tencent intraday quotes for execution and warehouse T+1 bars for
+    factor scoring. Results are indicative only and may diverge from research
+    backtests due to quote latency and partial fills.

@@ -1,0 +1,1533 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ck-platform 研究</title>
+  <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.0/dist/echarts.min.js"></script>
+  <style>
+    :root {
+      --bg: #0a0e14; --surface: #131820; --surface2: #1a202c; --border: #252d3a;
+      --text: #c8ccd4; --text2: #6b7280; --green: #00c853; --red: #ff1744;
+      --accent: #00e5ff; --orange: #ff9100; --radius: 10px;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: -apple-system, "Noto Sans SC", sans-serif; background: var(--bg); color: var(--text); padding: 20px; line-height: 1.5; min-height: 100vh; display: flex; flex-direction: column; }
+    .nav { display: flex; gap: 16px; margin-bottom: 14px; padding: 10px 16px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); flex-shrink: 0; }
+    .nav a { color: var(--text2); text-decoration: none; font-size: 13px; }
+    .nav a:hover, .nav a.active { color: var(--accent); }
+    .layout { display: flex; gap: 14px; flex: 1; min-height: 0; }
+    .sidebar { width: 260px; flex-shrink: 0; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); display: flex; flex-direction: column; overflow: hidden; }
+    .sidebar-header { padding: 12px 14px; font-size: 12px; font-weight: 600; color: var(--text2); border-bottom: 1px solid var(--border); }
+    .sidebar-body { flex: 1; overflow-y: auto; padding: 8px 0; }
+    .lane-group { margin-bottom: 4px; }
+    .lane-label { padding: 6px 14px; font-size: 11px; font-weight: 600; color: var(--accent); text-transform: uppercase; letter-spacing: 0.04em; }
+    .run-item { display: block; width: 100%; text-align: left; padding: 8px 14px 8px 20px; background: transparent; border: none; color: var(--text); font-size: 12px; cursor: pointer; border-left: 3px solid transparent; }
+    .run-item:hover { background: var(--surface2); }
+    .run-item.active { background: var(--surface2); border-left-color: var(--accent); color: var(--accent); }
+    .run-item .run-meta { font-size: 10px; color: var(--text2); margin-top: 2px; }
+    .main { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+    .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; padding: 14px 18px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); flex-shrink: 0; }
+    .header h1 { font-size: 20px; font-weight: 700; color: var(--accent); }
+    .header-meta { font-size: 12px; color: var(--text2); display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+    .badge { font-size: 10px; padding: 2px 8px; border-radius: 999px; background: var(--surface2); border: 1px solid var(--border); }
+    .badge.pass { border-color: var(--green); color: var(--green); }
+    .badge.pending { border-color: var(--orange); color: var(--orange); }
+    .period-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-bottom: 14px; flex-shrink: 0; }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 18px; }
+    .card-label { font-size: 11px; color: var(--text2); text-transform: uppercase; margin-bottom: 4px; }
+    .card-value { font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
+    .card-sub { font-size: 11px; color: var(--text2); margin-top: 4px; }
+    .panel { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; flex: 1; display: flex; flex-direction: column; min-height: 0; }
+    .panel-header { padding: 10px 14px; font-size: 12px; font-weight: 600; color: var(--text2); border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; flex-shrink: 0; }
+    .panel-body { flex: 1; overflow: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    th, td { padding: 8px 10px; text-align: right; border-bottom: 1px solid var(--border); white-space: nowrap; }
+    th { background: var(--surface2); color: var(--text2); font-weight: 500; position: sticky; top: 0; cursor: pointer; user-select: none; }
+    th:hover { color: var(--accent); }
+    th.sorted { color: var(--accent); }
+    th:first-child, td:first-child { text-align: center; width: 36px; }
+    th:nth-child(2), td:nth-child(2) { text-align: left; }
+    th:nth-child(3), td:nth-child(3) { text-align: left; max-width: 200px; overflow: hidden; text-overflow: ellipsis; }
+    tr:hover td { background: var(--surface2); }
+    tr.selected td { background: rgba(0, 229, 255, 0.06); }
+    .pagination { display: flex; gap: 8px; align-items: center; padding: 10px 14px; border-top: 1px solid var(--border); flex-shrink: 0; font-size: 12px; color: var(--text2); }
+    button, select { background: var(--surface2); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 6px 10px; font-size: 12px; cursor: pointer; }
+    button:disabled { opacity: 0.4; cursor: not-allowed; }
+    button.primary { background: var(--accent); color: var(--bg); font-weight: 600; border: none; }
+    .empty-state { padding: 40px; text-align: center; color: var(--text2); font-size: 13px; }
+    .enrich-banner { background: var(--surface2); border-left: 3px solid var(--orange); padding: 10px 14px; margin-bottom: 14px; font-size: 12px; color: var(--text2); flex-shrink: 0; display: none; }
+    .enrich-banner.show { display: block; }
+    .compare-drawer {
+      position: fixed; left: 0; right: 0; bottom: 0; z-index: 100;
+      background: var(--surface); border-top: 1px solid var(--border);
+      box-shadow: 0 -4px 24px rgba(0,0,0,0.4);
+      transform: translateY(calc(100% - 44px));
+      transition: transform 0.25s ease;
+    }
+    .compare-drawer.expanded { transform: translateY(0); }
+    .compare-drawer.hidden { display: none; }
+    .drawer-header { display: flex; justify-content: space-between; align-items: center; padding: 10px 20px; cursor: pointer; min-height: 44px; }
+    .drawer-header h3 { font-size: 13px; font-weight: 600; color: var(--accent); }
+    .drawer-toggle { background: transparent; color: var(--text2); border: 1px solid var(--border); font-size: 11px; padding: 4px 10px; }
+    .drawer-body { padding: 0 20px 20px; max-height: 360px; overflow: auto; display: none; }
+    .compare-drawer.expanded .drawer-body { display: block; }
+    .drawer-selected { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+    .drawer-chip { font-size: 11px; padding: 4px 10px; background: var(--surface2); border: 1px solid var(--border); border-radius: 999px; }
+    .compare-content { display: grid; grid-template-columns: minmax(280px, 1fr) 2fr; gap: 16px; align-items: start; }
+    .compare-metrics { overflow-x: auto; }
+    .compare-metrics table { font-size: 11px; }
+    .compare-metrics th, .compare-metrics td { padding: 6px 10px; }
+    .compare-metrics th:first-child, .compare-metrics td:first-child { text-align: left; font-weight: 500; color: var(--text2); }
+    .compare-chart { height: 220px; background: var(--surface2); border: 1px solid var(--border); border-radius: var(--radius); }
+    .drawer-loading { padding: 24px; text-align: center; color: var(--text2); font-size: 12px; }
+    .drawer-error { padding: 12px; color: var(--red); font-size: 12px; border: 1px solid var(--red); border-radius: var(--radius); margin-bottom: 12px; display: none; }
+    .drawer-error.show { display: block; }
+    .metric-pos { color: var(--green); }
+    .metric-neg { color: var(--red); }
+    input[type="checkbox"] { accent-color: var(--accent); cursor: pointer; }
+    .deep-dive-overlay {
+      position: fixed; inset: 0; z-index: 199;
+      background: rgba(0,0,0,0.45);
+      opacity: 0; pointer-events: none;
+      transition: opacity 0.25s ease;
+    }
+    .deep-dive-overlay.show { opacity: 1; pointer-events: auto; }
+    .deep-dive-panel {
+      position: fixed; top: 0; right: 0; z-index: 200;
+      width: 420px; max-width: 92vw; height: 100vh;
+      background: var(--surface); border-left: 1px solid var(--border);
+      box-shadow: -4px 0 24px rgba(0,0,0,0.35);
+      transform: translateX(100%);
+      transition: transform 0.25s ease;
+      display: flex; flex-direction: column;
+    }
+    .deep-dive-panel.open { transform: translateX(0); }
+    .deep-dive-header {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 14px 16px; border-bottom: 1px solid var(--border); flex-shrink: 0;
+    }
+    .deep-dive-header h3 { font-size: 14px; font-weight: 600; color: var(--accent); }
+    .deep-dive-close { background: transparent; border: 1px solid var(--border); color: var(--text2); padding: 4px 10px; font-size: 14px; }
+    .deep-dive-body { flex: 1; overflow-y: auto; padding: 14px 16px; font-size: 12px; }
+    .dd-section { margin-bottom: 16px; }
+    .dd-section-title { font-size: 11px; font-weight: 600; color: var(--text2); text-transform: uppercase; margin-bottom: 8px; }
+    .dd-metrics-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .dd-metric { background: var(--surface2); border-radius: 6px; padding: 8px 10px; }
+    .dd-metric-label { font-size: 10px; color: var(--text2); }
+    .dd-metric-value { font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
+    .dd-factors { color: var(--text); line-height: 1.6; }
+    .dd-bar-row { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+    .dd-bar-label { width: 90px; flex-shrink: 0; font-size: 11px; color: var(--text2); overflow: hidden; text-overflow: ellipsis; }
+    .dd-bar-track { flex: 1; height: 10px; background: var(--surface2); border-radius: 4px; overflow: hidden; }
+    .dd-bar-fill { height: 100%; background: var(--accent); border-radius: 4px; min-width: 2px; }
+    .dd-bar-val { width: 48px; text-align: right; font-size: 11px; font-variant-numeric: tabular-nums; }
+    .dd-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+    .dd-history-item {
+      padding: 8px 10px; background: var(--surface2); border-radius: 6px;
+      margin-bottom: 6px; font-size: 11px; cursor: pointer;
+    }
+    .dd-history-item:hover { border: 1px solid var(--border); }
+    .dd-history-meta { color: var(--text2); margin-top: 2px; }
+    .dd-status { font-size: 11px; color: var(--orange); margin-top: 8px; }
+    .dd-spinner { display: inline-block; width: 12px; height: 12px; border: 2px solid var(--border); border-top-color: var(--accent); border-radius: 50%; animation: dd-spin 0.8s linear infinite; vertical-align: middle; margin-right: 6px; }
+    @keyframes dd-spin { to { transform: rotate(360deg); } }
+    .llm-weight-item { padding: 6px 8px; background: var(--surface2); border-radius: 6px; margin-bottom: 4px; font-size: 11px; }
+    .llm-weight-factor { color: var(--accent); font-weight: 600; }
+    .llm-factor-row { display: flex; align-items: flex-start; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--border); }
+    .llm-factor-row:last-child { border-bottom: none; }
+    .llm-factor-label { flex: 1; font-size: 11px; line-height: 1.5; }
+    .llm-avoid-list { margin: 0; padding-left: 18px; font-size: 11px; color: var(--text2); line-height: 1.6; }
+    .llm-error { padding: 10px; color: var(--red); font-size: 11px; border: 1px solid var(--red); border-radius: var(--radius); margin-top: 8px; background: rgba(255, 23, 68, 0.06); }
+    .llm-empty { font-size: 11px; color: var(--text2); padding: 8px 0; }
+    .header-actions { display: flex; gap: 8px; align-items: center; margin-left: auto; }
+    .weights-table { width: 100%; border-collapse: collapse; font-size: 11px; margin-top: 8px; }
+    .weights-table th, .weights-table td { border: 1px solid var(--border); padding: 6px 8px; text-align: right; }
+    .weights-table th:first-child, .weights-table td:first-child { text-align: left; }
+    .regime-ic-table { width: 100%; border-collapse: collapse; font-size: 11px; margin-top: 8px; }
+    .regime-ic-table th, .regime-ic-table td { border: 1px solid var(--border); padding: 6px 8px; text-align: right; }
+    .regime-ic-table th:first-child, .regime-ic-table td:first-child { text-align: left; }
+    .regime-overall-row { background: rgba(0,229,255,0.06); }
+    .regime-warn-row { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 6px; }
+    .regime-warn-badge { font-size: 10px; padding: 2px 6px; border-radius: 3px; background: rgba(230,81,0,0.2); color: #ff9100; }
+    .weights-disclaimer { font-size: 10px; color: var(--orange); margin-top: 8px; line-height: 1.4; }
+    .run-compare-overlay {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.55); z-index: 1200;
+      opacity: 0; pointer-events: none; transition: opacity 0.2s;
+    }
+    .run-compare-overlay.show { opacity: 1; pointer-events: auto; }
+    .run-compare-modal {
+      position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%) scale(0.96);
+      width: min(920px, 94vw); max-height: 88vh; overflow: hidden;
+      background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+      z-index: 1201; display: flex; flex-direction: column;
+      opacity: 0; pointer-events: none; transition: opacity 0.2s, transform 0.2s;
+    }
+    .run-compare-modal.open { opacity: 1; pointer-events: auto; transform: translate(-50%, -50%) scale(1); }
+    .run-compare-header { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--border); }
+    .run-compare-header h3 { font-size: 14px; font-weight: 600; color: var(--accent); flex: 1; }
+    .run-compare-body { flex: 1; overflow-y: auto; padding: 14px 16px; font-size: 12px; }
+    .run-compare-controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 14px; }
+    .run-compare-controls select { background: var(--surface2); color: var(--text); border: 1px solid var(--border); padding: 4px 8px; font-size: 11px; }
+    .run-compare-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    .run-compare-card { background: var(--surface2); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px; }
+    .run-compare-card h4 { font-size: 12px; color: var(--accent); margin-bottom: 8px; }
+    .run-compare-meta { font-size: 11px; color: var(--text2); line-height: 1.6; margin-bottom: 10px; }
+    .run-compare-combos table { width: 100%; border-collapse: collapse; font-size: 10px; }
+    .run-compare-combos th, .run-compare-combos td { border: 1px solid var(--border); padding: 4px 6px; text-align: right; }
+    .run-compare-combos th:first-child, .run-compare-combos td:first-child { text-align: left; }
+    .run-compare-legacy { margin-top: 12px; font-size: 11px; color: var(--text2); }
+    @media (max-width: 960px) {
+      .layout { flex-direction: column; }
+      .sidebar { width: 100%; max-height: 200px; }
+      .period-cards { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="nav">
+    <a href="/">仪表盘</a>
+    <a href="/trade">交易</a>
+    <a href="/research" class="active">研究</a>
+    <a href="/compare">对比</a>
+    <a href="/sim">账户</a>
+  </div>
+
+  <div class="layout">
+    <aside class="sidebar">
+      <div class="sidebar-header">Lane / Run</div>
+      <div class="sidebar-body" id="run-tree">
+        <div class="empty-state">加载中…</div>
+      </div>
+    </aside>
+
+    <div class="main">
+      <div class="header">
+        <h1 id="run-title">研究回测</h1>
+        <div class="header-meta">
+          <span id="run-mode">—</span>
+          <span id="run-combos">—</span>
+          <span id="run-status" class="badge">—</span>
+        </div>
+        <div class="header-actions">
+          <button type="button" id="btn-run-compare" title="对比两个 run">Run 对比</button>
+        </div>
+      </div>
+
+      <div class="enrich-banner" id="enrich-banner">
+        尚未 enrich：IS 列暂显示全周期 Sharpe/Ann%/MaxDD；OOS 列需 enrich 或 OOS 回测后才有数据。可点 Deep Dive → Enrich run 补全。
+      </div>
+
+      <div class="period-cards">
+        <div class="card">
+          <div class="card-label">Period</div>
+          <div class="card-value" id="period-range">—</div>
+          <div class="card-sub">全周期回测窗口</div>
+        </div>
+        <div class="card">
+          <div class="card-label">IS (In-Sample)</div>
+          <div class="card-value" id="is-range">—</div>
+          <div class="card-sub">样本内训练窗口</div>
+        </div>
+        <div class="card">
+          <div class="card-label">OOS (Out-of-Sample)</div>
+          <div class="card-value" id="oos-range">—</div>
+          <div class="card-sub">样本外验证窗口</div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header">
+          <span>Combo 表</span>
+          <span id="combo-count" class="card-sub">—</span>
+        </div>
+        <div class="panel-body">
+          <table id="combo-table">
+            <thead>
+              <tr>
+                <th><input type="checkbox" id="select-all" title="全选当前页" /></th>
+                <th data-sort="combo_id">Combo ID</th>
+                <th>Factors</th>
+                <th data-sort="is_sharpe">IS Sharpe</th>
+                <th data-sort="is_ann_return">IS Ann%</th>
+                <th data-sort="is_max_dd">IS MaxDD</th>
+                <th data-sort="oos_sharpe">OOS Sharpe</th>
+                <th data-sort="oos_ann_return">OOS Ann%</th>
+                <th data-sort="oos_max_dd">OOS MaxDD</th>
+                <th data-sort="total_trades">Trades</th>
+              </tr>
+            </thead>
+            <tbody id="combo-body">
+              <tr><td colspan="10" class="empty-state">选择左侧 Run 以加载 combo</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="pagination">
+          <button type="button" id="page-prev" disabled>上一页</button>
+          <span id="page-info">—</span>
+          <button type="button" id="page-next" disabled>下一页</button>
+          <label style="margin-left:auto">每页
+            <select id="page-limit">
+              <option value="50">50</option>
+              <option value="100" selected>100</option>
+              <option value="200">200</option>
+            </select>
+          </label>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="compare-drawer hidden" id="compare-drawer">
+    <div class="drawer-header" id="drawer-header">
+      <h3 id="drawer-title">对比 0 个 combo</h3>
+      <button type="button" class="drawer-toggle" id="drawer-toggle">展开</button>
+    </div>
+    <div class="drawer-body">
+      <div class="drawer-selected" id="drawer-selected"></div>
+      <div class="drawer-error" id="drawer-error"></div>
+      <div id="drawer-content">
+        <div class="drawer-loading" id="drawer-loading">加载对比数据…</div>
+        <div class="compare-content" id="compare-content" style="display:none">
+          <div class="compare-metrics" id="compare-metrics"></div>
+          <div class="compare-chart" id="compare-chart"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="deep-dive-overlay" id="deep-dive-overlay"></div>
+  <aside class="deep-dive-panel" id="deep-dive-panel" aria-hidden="true">
+    <div class="deep-dive-header">
+      <h3 id="deep-dive-title">Combo 详情</h3>
+      <button type="button" class="deep-dive-close" id="deep-dive-close" title="关闭">×</button>
+    </div>
+    <div class="deep-dive-body" id="deep-dive-body">
+      <div class="empty-state">点击 combo 行查看详情</div>
+    </div>
+  </aside>
+
+  <div class="run-compare-overlay" id="run-compare-overlay"></div>
+  <div class="run-compare-modal" id="run-compare-modal" role="dialog" aria-hidden="true">
+    <div class="run-compare-header">
+      <h3>Run 对比</h3>
+      <button type="button" class="deep-dive-close" id="run-compare-close" title="关闭">×</button>
+    </div>
+    <div class="run-compare-body">
+      <div class="run-compare-controls">
+        <label>Run A <select id="run-compare-a"></select></label>
+        <label>Run B <select id="run-compare-b"></select></label>
+        <button type="button" id="run-compare-submit">对比</button>
+      </div>
+      <div id="run-compare-result"><div class="empty-state">选择两个 run 后点击对比</div></div>
+      <div class="run-compare-legacy">完整对比页：<a href="/compare">/compare</a></div>
+    </div>
+  </div>
+
+  <script>
+    const state = {
+      lane: null,
+      runId: null,
+      sort: 'oos_sharpe',
+      order: 'desc',
+      offset: 0,
+      limit: 100,
+      total: 0,
+      selected: new Map(),
+      drawerExpanded: false,
+      enrichStatus: 'ready',
+      compareFetchId: 0,
+      laneRuns: [],
+      deepDiveComboId: null,
+      deepDiveDetail: null,
+      deepDiveIc: null,
+      deepDiveRegimeIc: null,
+      deepDiveAdvise: null,
+      deepDiveWeights: null,
+      llmAdviseFailed: false,
+      panelJobPolling: null,
+    };
+
+    const COMPARE_COLORS = ['#00e5ff', '#00c853', '#ff9100', '#ff1744'];
+    let compareChart = null;
+
+    function fmtRange(block) {
+      if (!block || (!block.start && !block.end)) return '—';
+      return `${block.start || '?'} → ${block.end || '?'}`;
+    }
+
+    function fmtMetric(val, pct) {
+      if (val == null || val === '') return '—';
+      const n = Number(val);
+      if (Number.isNaN(n)) return '—';
+      if (pct) return (n * 100).toFixed(2) + '%';
+      return n.toFixed(3);
+    }
+
+    /** Prefer IS/OOS column; fall back to full-period metrics before enrich. */
+    function comboMetric(c, primary, fallback) {
+      const v = c[primary];
+      return v != null ? v : c[fallback];
+    }
+
+    function metricClass(val) {
+      if (val == null) return '';
+      const n = Number(val);
+      if (Number.isNaN(n)) return '';
+      return n >= 0 ? 'metric-pos' : 'metric-neg';
+    }
+
+    function escapeHtml(s) {
+      return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    function factorsStr(factors) {
+      if (!factors || !factors.length) return '—';
+      return factors.join(', ');
+    }
+
+    async function loadRunTree() {
+      const tree = document.getElementById('run-tree');
+      try {
+        const lanesResp = await fetch('/api/research/lanes');
+        const lanesData = await lanesResp.json();
+        const lanes = lanesData.lanes || [];
+        if (!lanes.length) {
+          tree.innerHTML = '<div class="empty-state">无 lane 配置</div>';
+          return;
+        }
+        let html = '';
+        for (const lane of lanes) {
+          const runsResp = await fetch(`/api/research/lanes/${lane}/runs`);
+          const runsData = await runsResp.json();
+          const runs = runsData.runs || [];
+          if (state.lane === lane) state.laneRuns = runs;
+          html += `<div class="lane-group"><div class="lane-label">${escapeHtml(lane)}</div>`;
+          if (!runs.length) {
+            html += '<div class="empty-state" style="padding:8px 14px;font-size:11px">无 run</div>';
+          } else {
+            for (const run of runs) {
+              const active = state.lane === lane && state.runId === run.run_id ? ' active' : '';
+              html += `<button type="button" class="run-item${active}" data-lane="${escapeHtml(lane)}" data-run="${escapeHtml(run.run_id)}">
+                ${escapeHtml(run.run_id)}
+                <div class="run-meta">${escapeHtml(run.mode || '')} · ${run.n_combos ?? '?'} combos</div>
+              </button>`;
+            }
+          }
+          html += '</div>';
+        }
+        tree.innerHTML = html;
+        tree.querySelectorAll('.run-item').forEach(btn => {
+          btn.addEventListener('click', () => selectRun(btn.dataset.lane, btn.dataset.run));
+        });
+        if (!state.lane && lanes.length) {
+          const firstBtn = tree.querySelector('.run-item');
+          if (firstBtn) selectRun(firstBtn.dataset.lane, firstBtn.dataset.run);
+        }
+      } catch (err) {
+        tree.innerHTML = `<div class="empty-state">加载失败: ${escapeHtml(err.message)}</div>`;
+      }
+    }
+
+    async function selectRun(lane, runId) {
+      state.lane = lane;
+      state.runId = runId;
+      state.offset = 0;
+      closeDeepDive();
+      document.querySelectorAll('.run-item').forEach(el => {
+        el.classList.toggle('active', el.dataset.lane === lane && el.dataset.run === runId);
+      });
+      await loadRunDetail();
+      await loadLaneRuns(lane);
+      await loadCombos();
+    }
+
+    async function loadLaneRuns(lane) {
+      try {
+        const resp = await fetch(`/api/research/lanes/${lane}/runs`);
+        if (resp.ok) {
+          const data = await resp.json();
+          state.laneRuns = data.runs || [];
+        }
+      } catch (_) { /* ignore */ }
+    }
+
+    async function loadRunDetail() {
+      if (!state.lane || !state.runId) return;
+      try {
+        const resp = await fetch(`/api/research/lanes/${state.lane}/runs/${state.runId}`);
+        if (!resp.ok) throw new Error(resp.statusText);
+        const data = await resp.json();
+        document.getElementById('run-title').textContent = `${data.lane_id} / ${data.run_id}`;
+        document.getElementById('run-mode').textContent = `模式: ${data.mode || '—'}`;
+        document.getElementById('run-combos').textContent = `Combos: ${data.n_combos ?? '—'}`;
+        const statusEl = document.getElementById('run-status');
+        statusEl.textContent = data.validation_status || 'unknown';
+        statusEl.className = 'badge ' + (data.validation_status === 'pass' ? 'pass' : 'pending');
+        document.getElementById('period-range').textContent = fmtRange(data.period);
+        document.getElementById('is-range').textContent = fmtRange(data.is);
+        document.getElementById('oos-range').textContent = fmtRange(data.oos);
+      } catch (err) {
+        document.getElementById('run-title').textContent = '加载失败';
+      }
+    }
+
+    async function loadCombos() {
+      if (!state.lane || !state.runId) return;
+      const tbody = document.getElementById('combo-body');
+      tbody.innerHTML = '<tr><td colspan="10" class="empty-state">加载中…</td></tr>';
+      const params = new URLSearchParams({
+        sort: state.sort,
+        order: state.order,
+        offset: String(state.offset),
+        limit: String(state.limit),
+      });
+      try {
+        const resp = await fetch(`/api/research/lanes/${state.lane}/runs/${state.runId}/combos?${params}`);
+        if (!resp.ok) throw new Error(resp.statusText);
+        const data = await resp.json();
+        state.total = data.total || 0;
+        state.enrichStatus = (data._meta && data._meta.enrich_status) || 'ready';
+        document.getElementById('enrich-banner').classList.toggle('show', state.enrichStatus === 'pending');
+        document.getElementById('combo-count').textContent = `共 ${state.total} 条 · 排序 ${data.sort} ${data.order}`;
+        updateSortHeaders(data.sort, data.order);
+        updatePagination();
+        const combos = data.combos || [];
+        if (!combos.length) {
+          tbody.innerHTML = '<tr><td colspan="10" class="empty-state">无 combo 数据</td></tr>';
+          return;
+        }
+        tbody.innerHTML = combos.map(c => {
+          const checked = state.selected.has(c.combo_id) ? ' checked' : '';
+          const rowClass = state.selected.has(c.combo_id) ? ' class="selected"' : '';
+          const isSharpe = comboMetric(c, 'is_sharpe', 'sharpe');
+          const isAnn = comboMetric(c, 'is_ann_return', 'ann_return');
+          const isDd = comboMetric(c, 'is_max_dd', 'max_dd');
+          return `<tr${rowClass} data-combo="${escapeHtml(c.combo_id)}">
+            <td><input type="checkbox" class="row-check" data-combo="${escapeHtml(c.combo_id)}"${checked} /></td>
+            <td>${escapeHtml(c.combo_id)}</td>
+            <td title="${escapeHtml(factorsStr(c.factors))}">${escapeHtml(factorsStr(c.factors))}</td>
+            <td class="${metricClass(isSharpe)}">${fmtMetric(isSharpe)}</td>
+            <td class="${metricClass(isAnn)}">${fmtMetric(isAnn, true)}</td>
+            <td>${fmtMetric(isDd, true)}</td>
+            <td class="${metricClass(c.oos_sharpe)}">${fmtMetric(c.oos_sharpe)}</td>
+            <td class="${metricClass(c.oos_ann_return)}">${fmtMetric(c.oos_ann_return, true)}</td>
+            <td>${fmtMetric(c.oos_max_dd, true)}</td>
+            <td>${c.total_trades ?? '—'}</td>
+          </tr>`;
+        }).join('');
+        bindRowCheckboxes(combos);
+        bindRowClicks();
+        syncSelectAll();
+      } catch (err) {
+        tbody.innerHTML = `<tr><td colspan="10" class="empty-state">加载失败: ${escapeHtml(err.message)}</td></tr>`;
+      }
+    }
+
+    function updateSortHeaders(sort, order) {
+      document.querySelectorAll('#combo-table th[data-sort]').forEach(th => {
+        const col = th.dataset.sort;
+        th.classList.toggle('sorted', col === sort);
+        const arrow = col === sort ? (order === 'desc' ? ' ▼' : ' ▲') : '';
+        const base = th.textContent.replace(/ [▲▼]$/, '');
+        th.textContent = base + arrow;
+      });
+    }
+
+    function updatePagination() {
+      const start = state.total ? state.offset + 1 : 0;
+      const end = Math.min(state.offset + state.limit, state.total);
+      document.getElementById('page-info').textContent = `${start}–${end} / ${state.total}`;
+      document.getElementById('page-prev').disabled = state.offset <= 0;
+      document.getElementById('page-next').disabled = state.offset + state.limit >= state.total;
+    }
+
+    function bindRowCheckboxes(combos) {
+      document.querySelectorAll('.row-check').forEach(cb => {
+        cb.addEventListener('change', () => {
+          const id = cb.dataset.combo;
+          const combo = combos.find(c => c.combo_id === id);
+          if (cb.checked) {
+            if (state.selected.size >= 4) {
+              cb.checked = false;
+              alert('最多选择 4 个 combo 对比');
+              return;
+            }
+            if (combo) state.selected.set(id, combo);
+          } else {
+            state.selected.delete(id);
+          }
+          const row = cb.closest('tr');
+          if (row) row.classList.toggle('selected', cb.checked);
+          updateCompareDrawer();
+          syncSelectAll();
+        });
+      });
+    }
+
+    function bindRowClicks() {
+      document.querySelectorAll('#combo-body tr[data-combo]').forEach(row => {
+        row.addEventListener('click', (e) => {
+          if (e.target.closest('input[type="checkbox"]')) return;
+          openDeepDive(row.dataset.combo);
+        });
+      });
+    }
+
+    function closeDeepDive() {
+      state.deepDiveComboId = null;
+      state.deepDiveDetail = null;
+      state.deepDiveIc = null;
+      state.deepDiveRegimeIc = null;
+      state.deepDiveAdvise = null;
+      state.llmAdviseFailed = false;
+      state.deepDiveAdvise = null;
+      state.llmAdviseFailed = false;
+      if (state.panelJobPolling) {
+        clearInterval(state.panelJobPolling);
+        state.panelJobPolling = null;
+      }
+      document.getElementById('deep-dive-panel').classList.remove('open');
+      document.getElementById('deep-dive-overlay').classList.remove('show');
+      document.getElementById('deep-dive-panel').setAttribute('aria-hidden', 'true');
+    }
+
+    async function openDeepDive(comboId) {
+      if (!state.lane || !state.runId) return;
+      state.deepDiveComboId = comboId;
+      document.getElementById('deep-dive-title').textContent = comboId;
+      document.getElementById('deep-dive-body').innerHTML = '<div class="empty-state">加载中…</div>';
+      document.getElementById('deep-dive-panel').classList.add('open');
+      document.getElementById('deep-dive-overlay').classList.add('show');
+      document.getElementById('deep-dive-panel').setAttribute('aria-hidden', 'false');
+
+      try {
+        const detailResp = await fetch(
+          `/api/research/lanes/${state.lane}/runs/${state.runId}/combos/${comboId}`
+        );
+        if (!detailResp.ok) throw new Error(detailResp.statusText);
+        state.deepDiveDetail = await detailResp.json();
+
+        let ic = null;
+        const icResp = await fetch(
+          `/api/research/lanes/${state.lane}/runs/${state.runId}/combos/${comboId}/ic`
+        );
+        if (icResp.ok) ic = await icResp.json();
+        state.deepDiveIc = ic;
+
+        let regimeIc = null;
+        const regimeIcResp = await fetch(
+          `/api/research/lanes/${state.lane}/runs/${state.runId}/combos/${comboId}/regime-ic`
+        );
+        if (regimeIcResp.ok) regimeIc = await regimeIcResp.json();
+        state.deepDiveRegimeIc = regimeIc;
+
+        state.deepDiveAdvise = null;
+        state.deepDiveWeights = null;
+        state.llmAdviseFailed = false;
+        const adviseResp = await fetch(
+          `/api/research/lanes/${state.lane}/runs/${state.runId}/combos/${comboId}/llm-advise`
+        );
+        if (adviseResp.ok) {
+          state.deepDiveAdvise = await adviseResp.json();
+        }
+
+        const weightsResp = await fetch(
+          `/api/research/lanes/${state.lane}/runs/${state.runId}/combos/${comboId}/weights`
+        );
+        if (weightsResp.ok) {
+          state.deepDiveWeights = await weightsResp.json();
+        }
+
+        renderDeepDivePanel();
+      } catch (err) {
+        document.getElementById('deep-dive-body').innerHTML =
+          `<div class="empty-state">加载失败: ${escapeHtml(err.message)}</div>`;
+      }
+    }
+
+    function regimeWarnBadges(regimeIc) {
+      if (!regimeIc) return '';
+      const badges = [];
+      const rolling = regimeIc.rolling && regimeIc.rolling.summary;
+      if (rolling && rolling.median_positive_ic_ratio < 0.50) {
+        badges.push('<span class="regime-warn-badge">O2 WARN</span>');
+      }
+      const yearly = regimeIc.yearly || {};
+      const years = Object.values(yearly);
+      if (years.length) {
+        const negFrac = years.filter(y => (y.sharpe || 0) < 0).length / years.length;
+        if (negFrac > 0.50) badges.push('<span class="regime-warn-badge">O3 WARN</span>');
+      }
+      const overall = regimeIc.overall || {};
+      if ((overall.positive_ic_ratio || 0) < 0.52) {
+        badges.push('<span class="regime-warn-badge">RS2 WARN</span>');
+      }
+      const byRegime = regimeIc.by_regime || {};
+      for (const [label, stats] of Object.entries(byRegime)) {
+        if ((stats.ic_mean || 0) < 0 && (stats.n_days || 0) >= 60) {
+          badges.push(`<span class="regime-warn-badge">RS1 WARN (${escapeHtml(label)})</span>`);
+          break;
+        }
+      }
+      return badges.length ? `<div class="regime-warn-row">${badges.join(' ')}</div>` : '';
+    }
+
+    function renderRegimeIcTable(regimeIc) {
+      if (!regimeIc) {
+        return '<div class="empty-state" style="padding:12px;font-size:11px">暂无 Regime IC 数据 — 点击 Run Regime IC</div>';
+      }
+      const rows = [];
+      const overall = regimeIc.overall || {};
+      rows.push(`<tr class="regime-overall-row">
+        <td><strong>overall</strong></td>
+        <td>${fmtMetric(overall.ic_mean)}</td>
+        <td>${fmtMetric(overall.ic_ir)}</td>
+        <td>${fmtMetric(overall.positive_ic_ratio)}</td>
+        <td>${overall.n_days ?? '—'}</td>
+      </tr>`);
+      const byRegime = regimeIc.by_regime || {};
+      for (const [label, stats] of Object.entries(byRegime)) {
+        rows.push(`<tr>
+          <td>${escapeHtml(label)}</td>
+          <td>${fmtMetric(stats.ic_mean)}</td>
+          <td>${fmtMetric(stats.ic_ir)}</td>
+          <td>${fmtMetric(stats.positive_ic_ratio)}</td>
+          <td>${stats.n_days ?? '—'}</td>
+        </tr>`);
+      }
+      return `<table class="regime-ic-table">
+        <thead><tr><th>regime</th><th>ic_mean</th><th>ic_ir</th><th>positive_ic_ratio</th><th>n_days</th></tr></thead>
+        <tbody>${rows.join('')}</tbody>
+      </table>`;
+    }
+
+    function renderRegimeIcChart(regimeIc) {
+      const dom = document.getElementById('regime-ic-chart');
+      if (!dom || typeof echarts === 'undefined') return;
+      let inst = echarts.getInstanceByDom(dom);
+      if (!inst) inst = echarts.init(dom);
+      const windows = (regimeIc && regimeIc.rolling && regimeIc.rolling.windows) || [];
+      if (!windows.length) {
+        inst.clear();
+        dom.style.display = 'none';
+        return;
+      }
+      dom.style.display = 'block';
+      inst.setOption({
+        backgroundColor: 'transparent',
+        grid: { left: 48, right: 16, top: 24, bottom: 32 },
+        tooltip: { trigger: 'axis' },
+        xAxis: {
+          type: 'category',
+          data: windows.map(w => w.end_date),
+          axisLabel: { color: '#888', fontSize: 10 },
+        },
+        yAxis: {
+          type: 'value',
+          min: 0,
+          max: 1,
+          axisLabel: { color: '#888', fontSize: 10 },
+        },
+        series: [{
+          name: 'positive_ic_ratio',
+          type: 'line',
+          data: windows.map(w => w.positive_ic_ratio),
+          smooth: true,
+          lineStyle: { color: '#00e5ff' },
+          itemStyle: { color: '#00e5ff' },
+        }],
+        markLine: {
+          silent: true,
+          data: [{ yAxis: 0.5, lineStyle: { color: '#e65100', type: 'dashed' } }],
+        },
+      });
+    }
+
+    function renderDeepDivePanel() {
+      const detail = state.deepDiveDetail;
+      const ic = state.deepDiveIc;
+      const regimeIc = state.deepDiveRegimeIc;
+      const m = detail.metrics || {};
+      const hasMarginal = detail.marginal && detail.marginal.contributions;
+      const hasIc = ic != null;
+
+      const isMetrics = [
+        { label: 'IS Sharpe', val: comboMetric(m, 'is_sharpe', 'sharpe') },
+        { label: 'IS Ann%', val: comboMetric(m, 'is_ann_return', 'ann_return'), pct: true },
+        { label: 'IS MaxDD', val: comboMetric(m, 'is_max_dd', 'max_dd'), pct: true },
+      ];
+      const oosMetrics = [
+        { label: 'OOS Sharpe', val: m.oos_sharpe },
+        { label: 'OOS Ann%', val: m.oos_ann_return, pct: true },
+        { label: 'OOS MaxDD', val: m.oos_max_dd, pct: true },
+      ];
+
+      const metricHtml = (items) => items.map(item => {
+        const cls = item.pct ? '' : metricClass(item.val);
+        return `<div class="dd-metric">
+          <div class="dd-metric-label">${item.label}</div>
+          <div class="dd-metric-value ${cls}">${fmtMetric(item.val, item.pct)}</div>
+        </div>`;
+      }).join('');
+
+      let marginalHtml = '<div class="empty-state" style="padding:12px;font-size:11px">暂无边际贡献数据</div>';
+      if (hasMarginal) {
+        const contribs = detail.marginal.contributions || [];
+        const maxDelta = Math.max(...contribs.map(c => Math.abs(c.delta_sharpe || 0)), 0.001);
+        marginalHtml = contribs.map(c => {
+          const pct = Math.min(100, Math.abs(c.delta_sharpe || 0) / maxDelta * 100);
+          const cls = metricClass(c.delta_sharpe);
+          return `<div class="dd-bar-row">
+            <span class="dd-bar-label">${escapeHtml(c.factor)}</span>
+            <div class="dd-bar-track"><div class="dd-bar-fill" style="width:${pct.toFixed(1)}%"></div></div>
+            <span class="dd-bar-val ${cls}">${fmtMetric(c.delta_sharpe)}</span>
+          </div>`;
+        }).join('');
+        if (detail.marginal.baseline_sharpe != null) {
+          marginalHtml = `<div style="font-size:11px;color:var(--text2);margin-bottom:8px">
+            Baseline Sharpe: ${fmtMetric(detail.marginal.baseline_sharpe)}
+          </div>` + marginalHtml;
+        }
+      }
+
+      let icHtml = '<div class="empty-state" style="padding:12px;font-size:11px">暂无 IC 数据</div>';
+      if (hasIc) {
+        icHtml = `<div class="dd-metrics-grid">
+          <div class="dd-metric"><div class="dd-metric-label">IC Mean</div>
+            <div class="dd-metric-value">${fmtMetric(ic.ic_mean)}</div></div>
+          <div class="dd-metric"><div class="dd-metric-label">IC IR</div>
+            <div class="dd-metric-value">${fmtMetric(ic.ic_ir)}</div></div>
+          <div class="dd-metric"><div class="dd-metric-label">IC Std</div>
+            <div class="dd-metric-value">${fmtMetric(ic.ic_std)}</div></div>
+          <div class="dd-metric"><div class="dd-metric-label">Quintile Spread</div>
+            <div class="dd-metric-value">${fmtMetric(ic.quintile_spread)}</div></div>
+        </div>
+        <div style="font-size:11px;color:var(--text2);margin-top:6px">n_days: ${ic.n_days ?? '—'}</div>`;
+      }
+
+      const history = (state.laneRuns || []).filter(r =>
+        r.mode === 'deep_dive' && r.base_combo_id === state.deepDiveComboId
+      );
+      let historyHtml = '<div class="empty-state" style="padding:12px;font-size:11px">无 deep_dive 历史</div>';
+      if (history.length) {
+        historyHtml = history.map(r => `
+          <div class="dd-history-item" data-run="${escapeHtml(r.run_id)}">
+            ${escapeHtml(r.run_id)}
+            <div class="dd-history-meta">${escapeHtml(r.window_start || '')} → ${escapeHtml(r.window_end || '')}
+              · ${r.n_combos ?? '?'} combos</div>
+          </div>`).join('');
+      }
+
+      const enrichPending = state.enrichStatus === 'pending';
+      const factors = detail.factors || [];
+      const canOptimizeWeights = factors.length >= 2;
+      const weights = state.deepDiveWeights;
+
+      let weightsHtml = '<div class="empty-state" style="padding:12px;font-size:11px">暂无权重优化结果</div>';
+      if (weights && weights.equal_weight && weights.optimized) {
+        const eq = weights.equal_weight;
+        const opt = weights.optimized;
+        const factorNames = weights.factors || factors;
+        const rows = factorNames.map((f, i) => {
+          const ew = eq.weights && eq.weights[i] != null ? eq.weights[i] : '—';
+          const ow = opt.weights && opt.weights[i] != null ? opt.weights[i] : '—';
+          return `<tr><td>${escapeHtml(f)}</td><td>${fmtMetric(ew)}</td><td>${fmtMetric(ow)}</td></tr>`;
+        }).join('');
+        const disclaimer = weights.disclaimer || 'OOS Sharpe is reported for display only; not used in search.';
+        weightsHtml = `
+          <table class="weights-table">
+            <thead><tr><th>Factor</th><th>Equal</th><th>Optimized</th></tr></thead>
+            <tbody>${rows}</tbody>
+          </table>
+          <div class="dd-metrics-grid" style="margin-top:10px">
+            <div class="dd-metric"><div class="dd-metric-label">Equal IS Sharpe</div>
+              <div class="dd-metric-value">${fmtMetric(eq.is_sharpe)}</div></div>
+            <div class="dd-metric"><div class="dd-metric-label">Opt IS Sharpe</div>
+              <div class="dd-metric-value ${metricClass(opt.is_sharpe)}">${fmtMetric(opt.is_sharpe)}</div></div>
+            <div class="dd-metric"><div class="dd-metric-label">Equal OOS Sharpe</div>
+              <div class="dd-metric-value">${fmtMetric(eq.oos_sharpe)}</div></div>
+            <div class="dd-metric"><div class="dd-metric-label">Opt OOS Sharpe</div>
+              <div class="dd-metric-value">${fmtMetric(opt.oos_sharpe)}</div></div>
+          </div>
+          <div class="weights-disclaimer">${escapeHtml(disclaimer)}</div>`;
+      }
+
+      const hasRegimeIc = regimeIc != null;
+
+      let regimeIcHtml = renderRegimeIcTable(regimeIc);
+      regimeIcHtml += regimeWarnBadges(regimeIc);
+      regimeIcHtml += '<div id="regime-ic-chart" class="regime-ic-chart" style="height:180px;margin-top:10px;display:none"></div>';
+
+      document.getElementById('deep-dive-body').innerHTML = `
+        <div class="dd-actions">
+          <button type="button" id="btn-run-ic" ${hasIc ? 'disabled' : ''}>Run IC</button>
+          <button type="button" id="btn-run-regime-ic" ${hasRegimeIc ? 'disabled' : ''}>Run Regime IC</button>
+          <button type="button" id="btn-run-marginal" ${hasMarginal ? 'disabled' : ''}>Run marginal</button>
+          <button type="button" id="btn-enrich-run" ${enrichPending ? '' : 'disabled'}>Enrich run</button>
+          <button type="button" disabled title="完整 Alphalens 报告（即将推出）">Alphalens TBD</button>
+        </div>
+        <div id="dd-job-status" class="dd-status" style="display:none"></div>
+        <div class="dd-section">
+          <div class="dd-section-title">Factors · ${escapeHtml(detail.scoring_mode || '—')}</div>
+          <div class="dd-factors">${escapeHtml(factorsStr(detail.factors))}</div>
+        </div>
+        <div class="dd-section">
+          <div class="dd-section-title">权重优化 (IS Sharpe)</div>
+          <div class="dd-actions">
+            <button type="button" id="btn-weight-optimize" ${canOptimizeWeights ? '' : 'disabled'}
+              title="${canOptimizeWeights ? '' : '需要至少 2 个因子'}">Optimize weights</button>
+          </div>
+          ${weightsHtml}
+        </div>
+        <div class="dd-section">
+          <div class="dd-section-title">IS Metrics</div>
+          <div class="dd-metrics-grid">${metricHtml(isMetrics)}</div>
+        </div>
+        <div class="dd-section">
+          <div class="dd-section-title">OOS Metrics</div>
+          <div class="dd-metrics-grid">${metricHtml(oosMetrics)}</div>
+        </div>
+        <div class="dd-section">
+          <div class="dd-section-title">边际贡献 (leave-one-out)</div>
+          ${marginalHtml}
+        </div>
+        <div class="dd-section">
+          <div class="dd-section-title">IC 摘要</div>
+          ${icHtml}
+        </div>
+        <div class="dd-section">
+          <div class="dd-section-title">Regime IC 稳定性</div>
+          ${regimeIcHtml}
+        </div>
+        <div class="dd-section" id="llm-advise">
+          <div class="dd-section-title">LLM 顾问</div>
+          <div class="dd-actions">
+            <button type="button" id="btn-llm-analyze">Analyze</button>
+            <button type="button" id="btn-run-deep-dives" disabled>Run selected deep_dives</button>
+          </div>
+          <div id="llm-advise-content">${renderLlmAdviseContent()}</div>
+        </div>
+        <div class="dd-section">
+          <div class="dd-section-title">Deep-dive 历史</div>
+          <div id="dd-history-list">${historyHtml}</div>
+        </div>`;
+
+      document.getElementById('btn-run-ic').addEventListener('click', () => postPanelJob('analyze_ic'));
+      document.getElementById('btn-run-regime-ic').addEventListener('click', () => postPanelJob('analyze_regime_ic'));
+      document.getElementById('btn-run-marginal').addEventListener('click', () => postPanelJob('analyze_marginal'));
+      document.getElementById('btn-enrich-run').addEventListener('click', () => postPanelJob('enrich_run'));
+      const weightBtn = document.getElementById('btn-weight-optimize');
+      if (weightBtn) weightBtn.addEventListener('click', () => postPanelJob('weight_optimize'));
+      document.getElementById('btn-llm-analyze').addEventListener('click', () => postPanelJob('llm_advise'));
+      document.getElementById('btn-run-deep-dives').addEventListener('click', postDeepDiveBatch);
+      bindLlmFactorCheckboxes();
+      document.querySelectorAll('.dd-history-item').forEach(el => {
+        el.addEventListener('click', () => selectRun(state.lane, el.dataset.run));
+      });
+      renderRegimeIcChart(regimeIc);
+    }
+
+    function renderLlmAdviseContent() {
+      if (state.llmAdviseFailed) {
+        return `<div class="llm-error">
+          LLM 分析失败。请确认已在仓库根目录 <code>.env</code> 中设置 <code>DEEPSEEK_API_KEY</code>
+          （获取密钥：<a href="https://platform.deepseek.com/api_keys" target="_blank" rel="noopener">platform.deepseek.com</a>）。
+        </div>`;
+      }
+      const advise = state.deepDiveAdvise;
+      if (!advise) {
+        return '<div class="llm-empty">点击 Analyze 获取 LLM 建议，或等待分析完成。</div>';
+      }
+      if (advise.provider === 'off') {
+        return '<div class="llm-empty">LLM provider 已关闭（config/research/llm.yaml provider: off）。</div>';
+      }
+      const weightNotes = advise.weight_notes || [];
+      const addFactors = advise.add_factors || [];
+      const avoidPatterns = advise.avoid_patterns || [];
+      const hasContent = weightNotes.length || addFactors.length || avoidPatterns.length;
+      if (!hasContent) {
+        return '<div class="llm-empty">暂无 LLM 建议内容。</div>';
+      }
+      let html = '';
+      if (weightNotes.length) {
+        html += '<div style="margin-bottom:10px"><div class="dd-section-title" style="margin-bottom:6px">权重建议</div>';
+        html += weightNotes.map(n => {
+          const factor = escapeHtml(n.factor || '—');
+          const suggestion = escapeHtml(n.suggestion || '—');
+          const reason = escapeHtml(n.reason || '');
+          return `<div class="llm-weight-item">
+            <span class="llm-weight-factor">${factor}</span>
+            · ${suggestion}${reason ? ` — ${reason}` : ''}
+          </div>`;
+        }).join('');
+        html += '</div>';
+      }
+      if (addFactors.length) {
+        html += '<div style="margin-bottom:10px"><div class="dd-section-title" style="margin-bottom:6px">推荐加因子</div>';
+        html += addFactors.map((f, i) => {
+          const factor = escapeHtml(f.factor || '');
+          const rationale = escapeHtml(f.rationale || '');
+          const priority = f.priority != null ? ` (P${f.priority})` : '';
+          return `<label class="llm-factor-row">
+            <input type="checkbox" class="llm-factor-check" data-factor="${factor}" />
+            <span class="llm-factor-label"><strong>${factor}</strong>${priority}${rationale ? ` — ${rationale}` : ''}</span>
+          </label>`;
+        }).join('');
+        html += '</div>';
+      }
+      if (avoidPatterns.length) {
+        html += '<div><div class="dd-section-title" style="margin-bottom:6px">避免模式</div>';
+        html += `<ul class="llm-avoid-list">${avoidPatterns.map(p =>
+          `<li>${escapeHtml(p)}</li>`
+        ).join('')}</ul></div>`;
+      }
+      return html;
+    }
+
+    function bindLlmFactorCheckboxes() {
+      const runBtn = document.getElementById('btn-run-deep-dives');
+      if (!runBtn) return;
+      const updateRunBtn = () => {
+        const checked = document.querySelectorAll('.llm-factor-check:checked');
+        runBtn.disabled = checked.length === 0;
+      };
+      document.querySelectorAll('.llm-factor-check').forEach(cb => {
+        cb.addEventListener('change', updateRunBtn);
+      });
+      updateRunBtn();
+    }
+
+    function refreshLlmAdviseSection() {
+      const content = document.getElementById('llm-advise-content');
+      if (content) content.innerHTML = renderLlmAdviseContent();
+      bindLlmFactorCheckboxes();
+    }
+
+    function refreshDeepDiveHistory() {
+      const history = (state.laneRuns || []).filter(r =>
+        r.mode === 'deep_dive' && r.base_combo_id === state.deepDiveComboId
+      );
+      let historyHtml = '<div class="empty-state" style="padding:12px;font-size:11px">无 deep_dive 历史</div>';
+      if (history.length) {
+        historyHtml = history.map(r => `
+          <div class="dd-history-item" data-run="${escapeHtml(r.run_id)}">
+            ${escapeHtml(r.run_id)}
+            <div class="dd-history-meta">${escapeHtml(r.window_start || '')} → ${escapeHtml(r.window_end || '')}
+              · ${r.n_combos ?? '?'} combos</div>
+          </div>`).join('');
+      }
+      const listEl = document.getElementById('dd-history-list');
+      if (listEl) {
+        listEl.innerHTML = historyHtml;
+        listEl.querySelectorAll('.dd-history-item').forEach(el => {
+          el.addEventListener('click', () => selectRun(state.lane, el.dataset.run));
+        });
+      }
+    }
+
+    async function postDeepDiveBatch() {
+      if (!state.lane || !state.deepDiveComboId) return;
+      const checked = [...document.querySelectorAll('.llm-factor-check:checked')];
+      if (!checked.length) return;
+      const factors = checked.map(cb => cb.dataset.factor).filter(Boolean);
+      const body = {
+        type: 'deep_dive_batch',
+        lane_id: state.lane,
+        base_combo_id: state.deepDiveComboId,
+        add_factors: factors.join(','),
+      };
+      setPanelJobStatus('提交 deep_dive batch…');
+      document.getElementById('btn-run-deep-dives').disabled = true;
+      document.getElementById('btn-llm-analyze').disabled = true;
+      try {
+        const resp = await fetch('/api/research/jobs', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        });
+        if (!resp.ok) {
+          const err = await resp.json().catch(() => ({}));
+          throw new Error(err.detail || resp.statusText);
+        }
+        const job = await resp.json();
+        pollPanelJob(job.job_id, 'deep_dive_batch');
+      } catch (err) {
+        setPanelJobStatus(`Job 失败: ${err.message}`);
+        document.getElementById('btn-llm-analyze').disabled = false;
+        bindLlmFactorCheckboxes();
+      }
+    }
+
+    function setPanelJobStatus(msg, spinning) {
+      const el = document.getElementById('dd-job-status');
+      if (!el) return;
+      if (msg) {
+        el.innerHTML = spinning
+          ? `<span class="dd-spinner"></span>${escapeHtml(msg)}`
+          : escapeHtml(msg);
+        el.style.display = 'block';
+      } else {
+        el.textContent = '';
+        el.style.display = 'none';
+      }
+    }
+
+    async function postPanelJob(jobType) {
+      if (!state.lane || !state.runId) return;
+      const body = {
+        type: jobType,
+        lane_id: state.lane,
+        run_id: state.runId,
+      };
+      if (jobType === 'analyze_ic' || jobType === 'analyze_regime_ic' || jobType === 'analyze_marginal' || jobType === 'llm_advise' || jobType === 'weight_optimize') {
+        body.combo_id = state.deepDiveComboId;
+      }
+      if (jobType === 'llm_advise') {
+        state.llmAdviseFailed = false;
+        const analyzeBtn = document.getElementById('btn-llm-analyze');
+        if (analyzeBtn) analyzeBtn.disabled = true;
+      }
+      setPanelJobStatus('提交 job…', true);
+      try {
+        const resp = await fetch('/api/research/jobs', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        });
+        if (!resp.ok) {
+          const err = await resp.json().catch(() => ({}));
+          throw new Error(err.detail || resp.statusText);
+        }
+        const job = await resp.json();
+        pollPanelJob(job.job_id, jobType);
+      } catch (err) {
+        setPanelJobStatus(`Job 失败: ${err.message}`);
+        if (jobType === 'llm_advise') {
+          const analyzeBtn = document.getElementById('btn-llm-analyze');
+          if (analyzeBtn) analyzeBtn.disabled = false;
+        }
+      }
+    }
+
+    function pollPanelJob(jobId, jobType) {
+      if (state.panelJobPolling) clearInterval(state.panelJobPolling);
+      setPanelJobStatus('Job 运行中…', true);
+      state.panelJobPolling = setInterval(async () => {
+        try {
+          const resp = await fetch(`/api/research/jobs/${jobId}`);
+          if (!resp.ok) return;
+          const job = await resp.json();
+          if (job.status === 'pending' || job.status === 'running') return;
+          clearInterval(state.panelJobPolling);
+          state.panelJobPolling = null;
+          const analyzeBtn = document.getElementById('btn-llm-analyze');
+          if (analyzeBtn) analyzeBtn.disabled = false;
+          if (job.status === 'done') {
+            if (jobType === 'llm_advise') {
+              const advise = job.result && job.result.advise;
+              if (advise) {
+                state.deepDiveAdvise = advise;
+                state.llmAdviseFailed = false;
+                refreshLlmAdviseSection();
+              }
+              setPanelJobStatus('');
+            } else if (jobType === 'deep_dive_batch') {
+              setPanelJobStatus('Job 完成，刷新历史…', true);
+              await loadLaneRuns(state.lane);
+              refreshDeepDiveHistory();
+              bindLlmFactorCheckboxes();
+              setPanelJobStatus('');
+            } else if (jobType === 'enrich_run') {
+              setPanelJobStatus('Job 完成，刷新数据…', true);
+              await loadCombos();
+              await openDeepDive(state.deepDiveComboId);
+              setPanelJobStatus('');
+            } else if (jobType === 'weight_optimize') {
+              setPanelJobStatus('Job 完成，刷新权重…', true);
+              const weightsResp = await fetch(
+                `/api/research/lanes/${state.lane}/runs/${state.runId}/combos/${state.deepDiveComboId}/weights`
+              );
+              if (weightsResp.ok) {
+                state.deepDiveWeights = await weightsResp.json();
+                renderDeepDivePanel();
+              } else {
+                await openDeepDive(state.deepDiveComboId);
+              }
+              setPanelJobStatus('');
+            } else {
+              setPanelJobStatus('Job 完成，刷新数据…', true);
+              await openDeepDive(state.deepDiveComboId);
+              setPanelJobStatus('');
+            }
+          } else {
+            if (jobType === 'llm_advise') {
+              const advise = job.result && job.result.advise;
+              const empty = !advise || (
+                !(advise.weight_notes || []).length &&
+                !(advise.add_factors || []).length &&
+                !(advise.avoid_patterns || []).length
+              );
+              if (empty) {
+                state.llmAdviseFailed = true;
+                state.deepDiveAdvise = null;
+                refreshLlmAdviseSection();
+              }
+            }
+            if (jobType === 'deep_dive_batch') {
+              bindLlmFactorCheckboxes();
+            }
+            setPanelJobStatus(`Job 失败: ${job.error || 'unknown error'}`);
+          }
+        } catch (err) {
+          clearInterval(state.panelJobPolling);
+          state.panelJobPolling = null;
+          const analyzeBtn = document.getElementById('btn-llm-analyze');
+          if (analyzeBtn) analyzeBtn.disabled = false;
+          setPanelJobStatus(`轮询失败: ${err.message}`);
+        }
+      }, 2000);
+    }
+
+    document.getElementById('deep-dive-close').addEventListener('click', closeDeepDive);
+    document.getElementById('deep-dive-overlay').addEventListener('click', closeDeepDive);
+
+    function openRunCompareModal() {
+      if (!state.lane) return;
+      populateRunCompareSelects();
+      document.getElementById('run-compare-modal').classList.add('open');
+      document.getElementById('run-compare-overlay').classList.add('show');
+      document.getElementById('run-compare-modal').setAttribute('aria-hidden', 'false');
+    }
+
+    function closeRunCompareModal() {
+      document.getElementById('run-compare-modal').classList.remove('open');
+      document.getElementById('run-compare-overlay').classList.remove('show');
+      document.getElementById('run-compare-modal').setAttribute('aria-hidden', 'true');
+    }
+
+    function populateRunCompareSelects() {
+      const runs = state.laneRuns || [];
+      const opts = runs.map(r =>
+        `<option value="${escapeHtml(r.run_id)}">${escapeHtml(r.run_id)}</option>`
+      ).join('');
+      const selA = document.getElementById('run-compare-a');
+      const selB = document.getElementById('run-compare-b');
+      selA.innerHTML = opts || '<option value="">—</option>';
+      selB.innerHTML = opts || '<option value="">—</option>';
+      if (state.runId) selA.value = state.runId;
+      if (runs.length > 1) {
+        const other = runs.find(r => r.run_id !== state.runId);
+        if (other) selB.value = other.run_id;
+        else selB.selectedIndex = 1;
+      }
+    }
+
+    function renderTopCombosTable(combos) {
+      if (!combos || !combos.length) {
+        return '<div class="empty-state" style="padding:8px;font-size:10px">无 combo 数据</div>';
+      }
+      const rows = combos.map(c => {
+        const sharpe = c.oos_sharpe != null ? c.oos_sharpe : (c.sharpe != null ? c.sharpe : c.total_return);
+        return `<tr>
+          <td>${escapeHtml(c.combo_id)}</td>
+          <td>${escapeHtml(factorsStr(c.factors))}</td>
+          <td>${fmtMetric(sharpe)}</td>
+        </tr>`;
+      }).join('');
+      return `<div class="run-compare-combos"><table>
+        <thead><tr><th>Combo</th><th>Factors</th><th>OOS Sharpe</th></tr></thead>
+        <tbody>${rows}</tbody>
+      </table></div>`;
+    }
+
+    function renderRunCompareCard(label, data) {
+      if (!data) return `<div class="run-compare-card"><h4>${label}</h4><div class="empty-state">—</div></div>`;
+      return `<div class="run-compare-card">
+        <h4>${label}: ${escapeHtml(data.run_id || '—')}</h4>
+        <div class="run-compare-meta">
+          Mode: ${escapeHtml(data.mode || '—')}<br>
+          Validation: ${escapeHtml(data.validation_status || '—')}<br>
+          Combos: ${data.n_combos ?? '—'}<br>
+          Best return: ${data.best_return ?? '—'}<br>
+          Trades: ${data.trade_count ?? '—'}
+        </div>
+        <div class="dd-section-title" style="margin-bottom:6px">Top combos (OOS Sharpe)</div>
+        ${renderTopCombosTable(data.top_combos)}
+      </div>`;
+    }
+
+    async function submitRunCompare() {
+      const runA = document.getElementById('run-compare-a').value;
+      const runB = document.getElementById('run-compare-b').value;
+      const resultEl = document.getElementById('run-compare-result');
+      if (!state.lane || !runA || !runB) {
+        resultEl.innerHTML = '<div class="empty-state">请选择两个 run</div>';
+        return;
+      }
+      if (runA === runB) {
+        resultEl.innerHTML = '<div class="empty-state">请选择两个不同的 run</div>';
+        return;
+      }
+      resultEl.innerHTML = '<div class="empty-state">加载中…</div>';
+      try {
+        const qs = new URLSearchParams({ run_a: runA, run_b: runB });
+        const resp = await fetch(`/api/research/lanes/${state.lane}/runs/compare?${qs}`);
+        if (!resp.ok) throw new Error(resp.statusText);
+        const data = await resp.json();
+        let deltaHtml = '';
+        if (data.delta && Object.keys(data.delta).length) {
+          deltaHtml = `<div style="margin-top:12px;font-size:11px;color:var(--text2)">
+            Δ best_return: ${data.delta.best_return ?? '—'} ·
+            Δ trades: ${data.delta.trade_count ?? '—'} ·
+            Δ combos: ${data.delta.n_combos ?? '—'}
+          </div>`;
+        }
+        resultEl.innerHTML = `
+          <div class="run-compare-grid">
+            ${renderRunCompareCard('Run A', data.run_a)}
+            ${renderRunCompareCard('Run B', data.run_b)}
+          </div>${deltaHtml}`;
+      } catch (err) {
+        resultEl.innerHTML = `<div class="empty-state">对比失败: ${escapeHtml(err.message)}</div>`;
+      }
+    }
+
+    document.getElementById('btn-run-compare').addEventListener('click', openRunCompareModal);
+    document.getElementById('run-compare-close').addEventListener('click', closeRunCompareModal);
+    document.getElementById('run-compare-overlay').addEventListener('click', closeRunCompareModal);
+    document.getElementById('run-compare-submit').addEventListener('click', submitRunCompare);
+
+    function syncSelectAll() {
+      const all = document.querySelectorAll('.row-check');
+      const checked = document.querySelectorAll('.row-check:checked');
+      const selAll = document.getElementById('select-all');
+      if (!all.length) { selAll.checked = false; selAll.indeterminate = false; return; }
+      selAll.checked = checked.length === all.length;
+      selAll.indeterminate = checked.length > 0 && checked.length < all.length;
+    }
+
+    function updateCompareDrawer() {
+      const drawer = document.getElementById('compare-drawer');
+      const n = state.selected.size;
+      if (n === 0) {
+        drawer.classList.add('hidden');
+        drawer.classList.remove('expanded');
+        state.drawerExpanded = false;
+        document.getElementById('drawer-toggle').textContent = '展开';
+        disposeCompareChart();
+        return;
+      }
+      drawer.classList.remove('hidden');
+      document.getElementById('drawer-title').textContent = `对比 ${n} 个 combo`;
+      const chips = document.getElementById('drawer-selected');
+      chips.innerHTML = [...state.selected.values()].map(c =>
+        `<span class="drawer-chip">${escapeHtml(c.combo_id)}</span>`
+      ).join('');
+      loadCompareData();
+    }
+
+    function disposeCompareChart() {
+      const dom = document.getElementById('compare-chart');
+      if (dom && typeof echarts !== 'undefined') {
+        const inst = echarts.getInstanceByDom(dom);
+        if (inst) inst.dispose();
+      }
+      compareChart = null;
+    }
+
+    function showDrawerLoading(show) {
+      document.getElementById('drawer-loading').style.display = show ? 'block' : 'none';
+      document.getElementById('compare-content').style.display = show ? 'none' : 'block';
+    }
+
+    function showDrawerError(msg) {
+      const el = document.getElementById('drawer-error');
+      if (msg) {
+        el.textContent = msg;
+        el.classList.add('show');
+      } else {
+        el.textContent = '';
+        el.classList.remove('show');
+      }
+    }
+
+    async function loadCompareData() {
+      if (!state.lane || !state.runId || state.selected.size === 0) return;
+      const fetchId = ++state.compareFetchId;
+      showDrawerError('');
+      showDrawerLoading(true);
+      const combos = [...state.selected.values()];
+      try {
+        const results = await Promise.all(combos.map(async combo => {
+          const resp = await fetch(
+            `/api/research/lanes/${state.lane}/runs/${state.runId}/combos/${combo.combo_id}/equity`
+          );
+          if (!resp.ok) throw new Error(`${combo.combo_id}: ${resp.statusText}`);
+          return { combo, equity: await resp.json() };
+        }));
+        if (fetchId !== state.compareFetchId) return;
+        renderCompareMetrics(combos);
+        renderCompareChart(results);
+        showDrawerLoading(false);
+        if (state.drawerExpanded) resizeCompareChart();
+      } catch (err) {
+        if (fetchId !== state.compareFetchId) return;
+        showDrawerLoading(false);
+        showDrawerError(`对比数据加载失败: ${err.message}`);
+      }
+    }
+
+    function renderCompareMetrics(combos) {
+      const rows = [
+        { label: 'IS Sharpe', key: 'is_sharpe' },
+        { label: 'IS Ann%', key: 'is_ann_return', pct: true },
+        { label: 'IS MaxDD', key: 'is_max_dd', pct: true },
+        { label: 'OOS Sharpe', key: 'oos_sharpe' },
+        { label: 'OOS Ann%', key: 'oos_ann_return', pct: true },
+        { label: 'OOS MaxDD', key: 'oos_max_dd', pct: true },
+      ];
+      const header = `<tr><th>指标</th>${combos.map(c =>
+        `<th>${escapeHtml(c.combo_id)}</th>`
+      ).join('')}</tr>`;
+      const body = rows.map(row => {
+        const cells = combos.map(c => {
+          const val = c[row.key];
+          const cls = row.pct ? '' : metricClass(val);
+          return `<td class="${cls}">${fmtMetric(val, row.pct)}</td>`;
+        }).join('');
+        return `<tr><td>${row.label}</td>${cells}</tr>`;
+      }).join('');
+      document.getElementById('compare-metrics').innerHTML =
+        `<table><thead>${header}</thead><tbody>${body}</tbody></table>`;
+    }
+
+    function renderCompareChart(results) {
+      const dom = document.getElementById('compare-chart');
+      if (!dom || typeof echarts === 'undefined') return;
+      if (!compareChart) compareChart = echarts.init(dom);
+
+      const hasData = results.some(r => (r.equity.series || []).length > 0);
+      if (!hasData) {
+        compareChart.clear();
+        compareChart.setOption({
+          title: { text: '暂无净值数据', left: 'center', top: 'center', textStyle: { color: '#6b7280', fontSize: 13 } },
+        });
+        return;
+      }
+
+      const dateSet = new Set();
+      results.forEach(r => (r.equity.series || []).forEach(p => dateSet.add(p.date)));
+      const dates = [...dateSet].sort();
+
+      const series = results.map((r, i) => {
+        const navByDate = new Map((r.equity.series || []).map(p => [p.date, p.nav]));
+        return {
+          name: r.combo.combo_id,
+          type: 'line',
+          data: dates.map(d => navByDate.has(d) ? navByDate.get(d) : null),
+          smooth: true,
+          symbol: 'none',
+          connectNulls: false,
+          lineStyle: { color: COMPARE_COLORS[i % COMPARE_COLORS.length], width: 2 },
+          itemStyle: { color: COMPARE_COLORS[i % COMPARE_COLORS.length] },
+        };
+      });
+
+      compareChart.setOption({
+        backgroundColor: '#1a202c',
+        grid: { left: 50, right: 20, top: 36, bottom: 36 },
+        legend: { top: 4, textStyle: { color: '#6b7280', fontSize: 11 } },
+        tooltip: {
+          trigger: 'axis',
+          valueFormatter: v => v == null ? '—' : Number(v).toFixed(4),
+        },
+        xAxis: {
+          type: 'category',
+          data: dates,
+          axisLabel: { color: '#6b7280', fontSize: 10 },
+          axisLine: { lineStyle: { color: '#252d3a' } },
+        },
+        yAxis: {
+          type: 'value',
+          scale: true,
+          splitLine: { lineStyle: { color: '#252d3a' } },
+          axisLabel: { color: '#6b7280', formatter: v => Number(v).toFixed(2) },
+        },
+        dataZoom: [{ type: 'inside' }, { type: 'slider', height: 14, bottom: 4 }],
+        series,
+      }, true);
+    }
+
+    function resizeCompareChart() {
+      if (compareChart) compareChart.resize();
+    }
+
+    document.getElementById('select-all').addEventListener('change', (e) => {
+      const checked = e.target.checked;
+      document.querySelectorAll('.row-check').forEach(cb => {
+        if (checked && state.selected.size >= 4) return;
+        if (cb.checked !== checked) {
+          cb.checked = checked;
+          cb.dispatchEvent(new Event('change'));
+        }
+      });
+    });
+
+    document.querySelectorAll('#combo-table th[data-sort]').forEach(th => {
+      th.addEventListener('click', () => {
+        const col = th.dataset.sort;
+        if (state.sort === col) {
+          state.order = state.order === 'desc' ? 'asc' : 'desc';
+        } else {
+          state.sort = col;
+          state.order = 'desc';
+        }
+        state.offset = 0;
+        loadCombos();
+      });
+    });
+
+    document.getElementById('page-prev').addEventListener('click', () => {
+      state.offset = Math.max(0, state.offset - state.limit);
+      loadCombos();
+    });
+    document.getElementById('page-next').addEventListener('click', () => {
+      if (state.offset + state.limit < state.total) {
+        state.offset += state.limit;
+        loadCombos();
+      }
+    });
+    document.getElementById('page-limit').addEventListener('change', (e) => {
+      state.limit = parseInt(e.target.value, 10);
+      state.offset = 0;
+      loadCombos();
+    });
+
+    document.getElementById('drawer-header').addEventListener('click', (e) => {
+      if (e.target.id === 'drawer-toggle') return;
+      toggleDrawer();
+    });
+    document.getElementById('drawer-toggle').addEventListener('click', (e) => {
+      e.stopPropagation();
+      toggleDrawer();
+    });
+
+    function toggleDrawer() {
+      state.drawerExpanded = !state.drawerExpanded;
+      const drawer = document.getElementById('compare-drawer');
+      drawer.classList.toggle('expanded', state.drawerExpanded);
+      document.getElementById('drawer-toggle').textContent = state.drawerExpanded ? '收起' : '展开';
+      if (state.drawerExpanded) {
+        requestAnimationFrame(resizeCompareChart);
+      }
+    }
+
+    window.addEventListener('resize', () => {
+      if (state.drawerExpanded) resizeCompareChart();
+    });
+
+    loadRunTree();
+  </script>
+</body>
+</html>

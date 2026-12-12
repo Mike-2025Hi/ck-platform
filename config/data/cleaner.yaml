@@ -1,0 +1,5 @@
+# L1 DataCleaner defaults (see ck-data)
+mark_st: true
+mark_limit_status: true
+corrupt_on_nan_ohlcv: true
+adj_factor_missing: suspicious

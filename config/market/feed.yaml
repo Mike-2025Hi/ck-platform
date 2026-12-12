@@ -1,0 +1,4 @@
+interval_sec: 5
+respect_session: true
+universe:
+  mode: tracked

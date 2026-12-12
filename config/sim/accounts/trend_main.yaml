@@ -1,0 +1,31 @@
+account_id: trend_main
+lane_id: trend
+combo_id: tier1-aroon-oos
+strategy_id: trend
+
+factors:
+  - adx_14
+  - vol_breakout_20
+  - vol_price_trend
+  - aroon_oscillator
+
+factor_formula_hash: "243073eed488e11a"
+scoring_mode: percentile
+
+universe:
+  mode: liquidity_top
+  top_n: 800
+  min_avg_amount: 50000000
+  min_list_days: 60
+  rolling_weekly: true
+  exclude_st: true
+
+max_positions: 8
+rebalance_freq: weekly
+trading_rules: weekly_quant
+stop_loss_pct: -8.0
+take_profit_pct: 15.0
+buy_score_min: 80
+sell_score_max: 30
+max_buys_per_cycle: 3
+position_ratio: 0.18

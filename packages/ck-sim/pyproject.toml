@@ -1,0 +1,27 @@
+[project]
+name = "ck-sim"
+version = "0.1.0"
+requires-python = ">=3.11"
+dependencies = [
+  "ck-contracts",
+  "ck-data",
+  "click>=8.0",
+  "loguru>=0.7",
+  "numpy>=1.26",
+  "pandas>=2.0",
+  "pyarrow>=18",
+]
+
+[project.scripts]
+ck-sim = "ck_sim.__main__:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.uv.sources]
+ck-contracts = { workspace = true }
+ck-data = { workspace = true }
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/ck_sim"]

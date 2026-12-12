@@ -1,0 +1,14 @@
+{
+  "combos": [
+    {
+      "combo_id": "sandbox-anchor",
+      "factors": ["adx_14", "vol_breakout_20", "vol_price_trend"],
+      "source": "validation"
+    },
+    {
+      "combo_id": "stack-aroon",
+      "factors": ["adx_14", "vol_breakout_20", "vol_price_trend", "aroon_oscillator"],
+      "source": "validation"
+    }
+  ]
+}

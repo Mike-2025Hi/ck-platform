@@ -1,0 +1,6 @@
+workers: 1
+execution:
+  rebalance_freq: weekly
+  top_k: 10
+logging:
+  level: INFO

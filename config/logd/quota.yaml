@@ -1,0 +1,16 @@
+logs_root: "${ssd_root}/logs"
+max_file_mb: 500
+default_quota_gb: 10
+default_reclaim_gb: 1
+scan_interval_sec: 60
+services:
+  - path: web
+  - path: logd
+  - path: data
+  - path: market
+  - path: validate
+  - path: validate/lanes/*
+    per_lane: true
+  - path: sim
+  - path: research/lanes/*
+    per_lane: true

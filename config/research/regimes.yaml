@@ -1,0 +1,12 @@
+version: 1
+default_set: ma20_breadth_v1
+
+sets:
+  ma20_breadth_v1:
+    description: "Universe MA20 breadth high/low (aligned with regime.py)"
+    type: ma20_breadth
+    threshold: 0.5
+    min_symbols: 50
+    labels:
+      high: breadth_high
+      low: breadth_low

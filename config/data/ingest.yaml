@@ -1,0 +1,14 @@
+mode: incremental
+source: baostock
+start_date: "2020-01-01"
+domains:
+  - daily
+schedule:
+  calendar_time: "01:30"
+  catch_up_on_start: true
+# baostock fetch uses ck_data.sources.baostock_daily (batch=80, login/logout per batch,
+# per-symbol warehouse save, pe/pb/ps in daily rows). Nightly: launchd → ck-data ingest.
+universe:
+  source: baostock
+post_ingest:
+  write_quality_report: true

@@ -1,0 +1,5 @@
+token_env: TUSHARE_TOKEN
+domains:
+  - fundamentals
+  - daily
+notes: Live API integration deferred; doctor checks token only.

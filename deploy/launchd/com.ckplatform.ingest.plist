@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>com.ckplatform.ingest</string>
+  <key>WorkingDirectory</key>
+  <string>${CK_PLATFORM_ROOT}</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/bin/bash</string>
+    <string>${CK_PLATFORM_ROOT}/scripts/launchd/ckplatform-ingest</string>
+  </array>
+  <key>StartCalendarInterval</key>
+  <dict>
+    <key>Hour</key>
+    <integer>1</integer>
+    <key>Minute</key>
+    <integer>30</integer>
+  </dict>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>CK_PLATFORM_ROOT</key>
+    <string>${CK_PLATFORM_ROOT}</string>
+    <key>CK_SSD_ROOT</key>
+    <string>${CK_SSD_ROOT}</string>
+    <key>CK_LOCAL_ROOT</key>
+    <string>${CK_PLATFORM_ROOT}/runtime</string>
+  </dict>
+</dict>
+</plist>

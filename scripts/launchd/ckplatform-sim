@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# launchd entry — Activity Monitor shows "ckplatform-sim"
+set -euo pipefail
+ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+# shellcheck source=_guard.sh
+source "$(dirname "$0")/_guard.sh"
+export CK_SSD_ROOT="${CK_SSD_ROOT:-/Volumes/OWC4T/ck-platform-data}"
+export CK_LOCAL_ROOT="${CK_LOCAL_ROOT:-$ROOT/runtime}"
+_ckplatform_redirect_logs sim
+_ckplatform_skip_weekend
+_ckplatform_singleton sim 'ckplatform-sim|ck_sim.*session'
+cd "$ROOT"
+exec -a ckplatform-sim "$ROOT/.venv/bin/ck-sim" session

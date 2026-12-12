@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <title>ck-platform dashboard</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 2rem; background: #0f172a; color: #e2e8f0; }
+    .card { background: #1e293b; padding: 1rem 1.25rem; border-radius: 8px; margin-bottom: 1rem; }
+    a { color: #38bdf8; }
+    .badge { background: #f59e0b; color: #111; padding: 0.1rem 0.5rem; border-radius: 999px; font-size: 0.85rem; }
+  </style>
+</head>
+<body>
+  <h1>ck-platform</h1>
+  <div class="card">
+    <h2>Research Lanes</h2>
+    <ul id="lanes"></ul>
+  </div>
+  <div class="card">
+    <h2>Pending Validation <span id="pending-count" class="badge">0</span></h2>
+    <ul id="pending"></ul>
+  </div>
+  <p><a href="/trade">交易仪表盘</a> · <a href="/research">Research runs</a> · <a href="/compare">Run compare</a> · <a href="/sim">Sim accounts</a> · <a href="/api/health">Health JSON</a></p>
+  <script>
+    async function load() {
+      const lanesResp = await fetch('/api/research/lanes');
+      const lanesData = await lanesResp.json();
+      const lanesEl = document.getElementById('lanes');
+      lanesEl.innerHTML = '';
+      let pendingTotal = 0;
+      const pendingEl = document.getElementById('pending');
+      pendingEl.innerHTML = '';
+      for (const lane of lanesData.lanes || []) {
+        lanesEl.innerHTML += `<li>${lane}</li>`;
+        const pResp = await fetch(`/api/research/lanes/${lane}/pending-validation`);
+        const pData = await pResp.json();
+        for (const run of pData.runs || []) {
+          if (run.status === 'pending') pendingTotal += 1;
+          pendingEl.innerHTML += `<li>${lane} · ${run.run_id} · ${run.status}</li>`;
+        }
+      }
+      document.getElementById('pending-count').textContent = pendingTotal;
+    }
+    load();
+  </script>
+</body>
+</html>

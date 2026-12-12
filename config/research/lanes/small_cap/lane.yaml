@@ -1,0 +1,12 @@
+lane_id: small_cap
+strategy_id: small_cap
+universe:
+  mode: small_cap_bottom
+  top_n: 30
+  min_avg_amount: 5000000
+  lookback_days: 120
+  exclude_st: true
+data:
+  required_domains:
+    - daily
+  max_stale_days: 1

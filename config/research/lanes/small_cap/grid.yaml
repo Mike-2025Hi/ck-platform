@@ -1,0 +1,13 @@
+mode: grid_baseline
+top_k: 10
+hold_days: 5
+min_factors: 2
+max_factors: 2
+max_combos: 6
+window:
+  start: "2024-01-01"
+  end: "2024-06-30"
+symbols:
+  - "600519.SH"
+  - "000001.SZ"
+  - "002594.SZ"

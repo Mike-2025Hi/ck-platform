@@ -1,0 +1,5 @@
+provider: deepseek   # deepseek | openai | ollama | off
+deepseek:
+  base_url: https://api.deepseek.com
+  model: deepseek-chat
+  max_retries: 3

@@ -1,0 +1,1 @@
+"""Intraday quotes feed."""

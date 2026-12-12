@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <title>CK Run Compare</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 2rem; background: #0f172a; color: #e2e8f0; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-top: 1rem; }
+    .card { background: #1e293b; border: 1px solid #334155; border-radius: 8px; padding: 1rem; }
+    table { width: 100%; border-collapse: collapse; margin-top: 0.5rem; }
+    td, th { border: 1px solid #334155; padding: 0.4rem 0.6rem; text-align: left; font-size: 0.9rem; }
+    a { color: #38bdf8; }
+    select { margin: 0.25rem; padding: 0.25rem; }
+  </style>
+</head>
+<body>
+  <h1>Run Compare</h1>
+  <p><a href="/research">Run list</a> · <a href="/">Dashboard</a></p>
+  <label>Lane <select id="lane"></select></label>
+  <label>Run A <select id="run-a"></select></label>
+  <label>Run B <select id="run-b"></select></label>
+  <button id="compare-btn">Compare</button>
+  <div class="grid">
+    <div class="card"><h2>Run A</h2><table id="table-a"></table></div>
+    <div class="card"><h2>Run B</h2><table id="table-b"></table></div>
+  </div>
+  <div class="card" style="margin-top:1rem;">
+    <h2>Diff</h2>
+    <table><thead><tr><th>Metric</th><th>Run A</th><th>Run B</th><th>Delta</th></tr></thead><tbody id="diff-body"></tbody></table>
+  </div>
+  <script>
+    const laneSel = document.getElementById('lane');
+    const runASel = document.getElementById('run-a');
+    const runBSel = document.getElementById('run-b');
+
+    function renderTable(el, data) {
+      const rows = [
+        ['Run ID', data.run_id || '—'],
+        ['Mode', data.mode || '—'],
+        ['Validation', data.validation_status || '—'],
+        ['Combos', data.n_combos ?? '—'],
+        ['Best return', data.best_return ?? '—'],
+        ['Trade count', data.trade_count ?? '—'],
+      ];
+      el.innerHTML = rows.map(r => `<tr><th>${r[0]}</th><td>${r[1]}</td></tr>`).join('');
+    }
+
+    function renderDiff(a, b) {
+      const metrics = [
+        ['Best return', a.best_return, b.best_return],
+        ['Trade count', a.trade_count, b.trade_count],
+        ['Combos', a.n_combos, b.n_combos],
+      ];
+      document.getElementById('diff-body').innerHTML = metrics.map(([name, va, vb]) => {
+        const da = (va != null && vb != null && !isNaN(va) && !isNaN(vb)) ? (Number(vb) - Number(va)).toFixed(4) : '—';
+        return `<tr><td>${name}</td><td>${va ?? '—'}</td><td>${vb ?? '—'}</td><td>${da}</td></tr>`;
+      }).join('');
+    }
+
+    async function loadRuns(lane) {
+      const resp = await fetch(`/api/research/lanes/${lane}/runs`);
+      const data = await resp.json();
+      const options = (data.runs || []).map(r => `<option value="${r.run_id}">${r.run_id}</option>`).join('');
+      runASel.innerHTML = options;
+      runBSel.innerHTML = options;
+      if (data.runs && data.runs.length > 1) runBSel.selectedIndex = 1;
+    }
+
+    async function compare() {
+      const lane = laneSel.value;
+      const a = runASel.value;
+      const b = runBSel.value;
+      if (!lane || !a || !b) return;
+      const [ra, rb] = await Promise.all([
+        fetch(`/api/research/lanes/${lane}/runs/${encodeURIComponent(a)}/summary`).then(r => r.json()),
+        fetch(`/api/research/lanes/${lane}/runs/${encodeURIComponent(b)}/summary`).then(r => r.json()),
+      ]);
+      renderTable(document.getElementById('table-a'), ra);
+      renderTable(document.getElementById('table-b'), rb);
+      renderDiff(ra, rb);
+    }
+
+    fetch('/api/research/lanes').then(r => r.json()).then(data => {
+      laneSel.innerHTML = (data.lanes || []).map(l => `<option value="${l}">${l}</option>`).join('');
+      laneSel.onchange = () => loadRuns(laneSel.value);
+      document.getElementById('compare-btn').onclick = compare;
+      if (data.lanes && data.lanes.length) loadRuns(data.lanes[0]);
+    });
+  </script>
+</body>
+</html>

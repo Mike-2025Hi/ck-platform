@@ -1,0 +1,24 @@
+# P4 final E2E only — do not replace grid.yaml daily defaults
+mode: grid_baseline
+window:
+  start: "2020-01-01"
+  end: "2026-06-12"
+min_factors: 3
+max_factors: 4
+max_combos: null
+factor_pool: auto
+pinned_combos:
+  - combo_id: tier1-aroon-oos
+    factors: [adx_14, vol_breakout_20, vol_price_trend, aroon_oscillator]
+    scoring_mode: percentile
+exploratory_scoring_mode: raw
+require_materialize: true
+materialize_before_grid: true
+top_k: 8
+selection_window:
+  train_start: "2020-01-01"
+  train_end: "2024-12-31"
+  oos_start: "2025-01-01"
+  oos_end: "2026-06-12"
+pinned_eval:
+  rebalance_freq: weekly

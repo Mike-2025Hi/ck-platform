@@ -1,0 +1,6 @@
+ssd_root: "/Volumes/OWC4T/ck-platform-data"
+logs_root: "${ssd_root}/logs"
+warehouse_root: "${ssd_root}/warehouse"
+backtest_root: "${ssd_root}/backtest"
+audit_root: "${ssd_root}/audit"
+local_root: "./runtime"

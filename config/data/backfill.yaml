@@ -1,0 +1,5 @@
+use_resumable: true
+batch_size: 20
+max_retries: 2
+rate_limit:
+  query_delay_sec: 1.0
